@@ -168,7 +168,7 @@ describe('feed, drafts and form recovery', () => {
           fail = false;
           return new Response(null, { status: 500 });
         }
-        text = JSON.parse(String(options.body)).text;
+        text = JSON.parse(String(options.body)).rich.markdown;
         return new Response(JSON.stringify({ id: 10, accessHash: 'hash' }));
       }
       throw new Error('Unexpected endpoint');

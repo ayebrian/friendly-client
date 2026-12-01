@@ -5,6 +5,9 @@ import remarkGemoji from 'remark-gemoji';
 import rehypeRaw from 'rehype-raw';
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
 import { MediaContent } from './media-content';
+import { Link } from 'react-router';
+import type { RichEntities } from '../domain/models';
+import { rehypeRichEntities } from './rich-text';
 
 const sanitizeSchema = {
   ...defaultSchema,
@@ -23,12 +26,16 @@ const sanitizeSchema = {
 };
 
 // Quotes remain text: no nested links, image dialogs or media downloads.
-export function MarkdownExcerpt({ text }: { text: string }) {
+export function MarkdownExcerpt({ text, entities }: { text: string; entities?: RichEntities }) {
   return (
     <div className="reply-excerpt">
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkBreaks, remarkGemoji]}
-        rehypePlugins={[rehypeRaw, [rehypeSanitize, sanitizeSchema]]}
+        rehypePlugins={[
+          rehypeRaw,
+          [rehypeRichEntities, { entities }],
+          [rehypeSanitize, sanitizeSchema],
+        ]}
         components={{
           a: ({ children }) => <span>{children}</span>,
           img: ({ alt }) => <span>[Image{alt ? `: ${alt}` : ''}]</span>,
@@ -49,17 +56,28 @@ export function MarkdownExcerpt({ text }: { text: string }) {
 // Stable renderer identities preserve a media approval across ordinary query refreshes.
 const markdownComponents: Components = {
   h1: 'h2',
-  a: ({ href, children }) => (
-    <a href={href} target="_blank" rel="noopener noreferrer">
-      {children}
-    </a>
-  ),
+  a: ({ href, children }) =>
+    href?.startsWith('/people/') ? (
+      <Link to={href}>{children}</Link>
+    ) : (
+      <a href={href} target="_blank" rel="noopener noreferrer">
+        {children}
+      </a>
+    ),
   img: ({ src, alt }) => <MediaContent key={src} src={src} alt={alt} kind="image" />,
   audio: ({ src }) => <MediaContent key={src} src={src} kind="audio" />,
   video: ({ src }) => <MediaContent key={src} src={src} kind="video" />,
 };
 
-export function Markdown({ text, compact = false }: { text: string; compact?: boolean }) {
+export function Markdown({
+  text,
+  entities,
+  compact = false,
+}: {
+  text: string;
+  entities?: RichEntities;
+  compact?: boolean;
+}) {
   return (
     <div className={`markdown${compact ? ' markdown-compact' : ''}`}>
       <ReactMarkdown
@@ -74,7 +92,11 @@ export function Markdown({ text, compact = false }: { text: string; compact?: bo
           return defaultUrlTransform(url);
         }}
         remarkPlugins={[remarkGfm, remarkBreaks, remarkGemoji]}
-        rehypePlugins={[rehypeRaw, [rehypeSanitize, sanitizeSchema]]}
+        rehypePlugins={[
+          rehypeRaw,
+          [rehypeRichEntities, { entities }],
+          [rehypeSanitize, sanitizeSchema],
+        ]}
         components={markdownComponents}
       >
         {text}

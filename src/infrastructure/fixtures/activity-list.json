@@ -30,7 +30,10 @@
         "email": null,
         "description": "",
         "interests": [],
-        "avatar": { "id": 900, "accessHash": "avatar-hash" },
+        "avatar": {
+          "id": 900,
+          "accessHash": "avatar-hash"
+        },
         "socialLink": null,
         "friendship": "friends"
       },
@@ -47,7 +50,6 @@
         "instant": "2026-10-20T10:00:00Z",
         "replyPreviews": [],
         "newUnreadId": 125,
-        "text": "Who is up for a hike on Saturday?",
         "owner": {
           "id": 33,
           "accessHash": "vera-hash",
@@ -59,7 +61,11 @@
           "socialLink": null,
           "friendship": "friends"
         },
-        "edited": false
+        "edited": false,
+        "rich": {
+          "markdown": "Who is up for a hike on Saturday?",
+          "entities": {}
+        }
       },
       "commonDenominator": {
         "type": "plain",
@@ -68,7 +74,6 @@
         "instant": "2026-10-21T08:30:00Z",
         "replyPreviews": [],
         "newUnreadId": 125,
-        "text": "I can bring the tent",
         "owner": {
           "id": 34,
           "accessHash": "gleb-hash",
@@ -80,7 +85,11 @@
           "socialLink": null,
           "friendship": "none"
         },
-        "edited": true
+        "edited": true,
+        "rich": {
+          "markdown": "I can bring the tent",
+          "entities": {}
+        }
       }
     },
     {
@@ -94,7 +103,6 @@
         "instant": "2026-10-17T11:45:00Z",
         "replyPreviews": [],
         "newUnreadId": null,
-        "text": "Thanks, see you there!",
         "owner": {
           "id": 33,
           "accessHash": "vera-hash",
@@ -106,7 +114,11 @@
           "socialLink": null,
           "friendship": "friends"
         },
-        "edited": false
+        "edited": false,
+        "rich": {
+          "markdown": "Thanks, see you there!",
+          "entities": {}
+        }
       }
     }
   ],

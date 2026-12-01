@@ -44,10 +44,13 @@ export interface DiscoveryPerson {
   isExtendedNetwork: boolean;
 }
 
+export type RichEntities = Record<string, { type: 'mention'; user: Person } | { type: 'unknown' }>;
+
 export interface Post {
   id: number;
   accessHash: string;
   text: string;
+  entities?: RichEntities;
   owner: Person;
   instant: string;
   deleted?: boolean;

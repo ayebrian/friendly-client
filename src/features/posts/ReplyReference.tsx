@@ -30,7 +30,7 @@ export function ReplyReference({ post, targetId }: { post: Post; targetId?: stri
       {post.deleted ? (
         <span className="reply-excerpt">Original message deleted</span>
       ) : post.text.trim() ? (
-        <MarkdownExcerpt text={post.text} />
+        <MarkdownExcerpt text={post.text} entities={post.entities} />
       ) : (
         <span className="reply-excerpt">Original message has no text</span>
       )}

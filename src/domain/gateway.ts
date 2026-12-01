@@ -10,6 +10,7 @@ import type {
   Page,
   Post,
   ReplyBranch,
+  RichEntities,
 } from './models';
 
 /** Transport boundary. Features know this contract, not HTTP or wire formats. */
@@ -40,7 +41,7 @@ export interface FriendlyGateway {
   registerPush(token: string, signal?: AbortSignal): Promise<void>;
   posts(cursor: string | null, signal?: AbortSignal): Promise<Page<Post>>;
   publish(text: string, replyTo?: FileDescriptor, signal?: AbortSignal): Promise<FileDescriptor>;
-  editPost(id: number, text: string, signal?: AbortSignal): Promise<void>;
+  editPost(id: number, text: string, signal?: AbortSignal, entities?: RichEntities): Promise<void>;
   deletePost(id: number, signal?: AbortSignal): Promise<void>;
   activityPage(cursor: string | null, signal?: AbortSignal): Promise<ActivityPage>;
   readActivity(id: number, signal?: AbortSignal): Promise<void>;

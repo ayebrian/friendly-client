@@ -1,6 +1,7 @@
 import type { FriendlyGateway } from '../../domain/gateway';
 import type { ActivityEvent, ActivitySnapshot } from '../../domain/models';
 import { ApiError } from '../../shared/errors';
+import { richTextExcerpt } from '../../shared/rich-text';
 
 /** No count endpoint exists: count is exact only after exhausting pagination. */
 export async function loadActivity(
@@ -31,12 +32,12 @@ export function activitySummary(event: ActivityEvent): { title: string; descript
     case 'reply':
       return {
         title: 'New reply',
-        description: `${event.post.owner.nickname || 'Member'}: ${excerpt(event.post.text)}`,
+        description: `${event.post.owner.nickname || 'Member'}: ${excerpt(richTextExcerpt(event.post.text, event.post.entities))}`,
       };
     case 'indirectReplies':
       return {
         title: 'New replies in a thread you follow',
-        description: excerpt(event.post.text),
+        description: excerpt(richTextExcerpt(event.post.text, event.post.entities)),
       };
     case 'friendRequest':
       return event.isMutual

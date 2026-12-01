@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ClipboardPaste, Paperclip, X } from 'lucide-react';
 import { toast } from 'sonner';
-import type { FileDescriptor } from '../../domain/models';
+import type { FileDescriptor, RichEntities } from '../../domain/models';
 import { Button } from '../../shared/ui/button';
 import { Input } from '../../shared/ui/input';
 import { Field, FieldLabel, FieldError } from '../../shared/ui/field';
@@ -22,6 +22,7 @@ type Attachment = { id: number; file: File; preview: string; uploaded?: FileDesc
 
 export function PostComposer({
   initial = '',
+  entities,
   label = 'New post',
   submitLabel = 'Post',
   onSubmit,
@@ -31,6 +32,7 @@ export function PostComposer({
   compact = false,
 }: {
   initial?: string;
+  entities?: RichEntities;
   label?: string;
   submitLabel?: string;
   onSubmit: (text: string) => Promise<unknown>;
@@ -173,7 +175,10 @@ export function PostComposer({
           </FieldLabel>
           {preview ? (
             <div className="composer-preview">
-              <Markdown text={form.getValues('text') || 'Your preview will appear here.'} />
+              <Markdown
+                text={form.getValues('text') || 'Your preview will appear here.'}
+                entities={entities}
+              />
             </div>
           ) : (
             <Controller

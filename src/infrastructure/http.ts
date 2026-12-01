@@ -60,6 +60,9 @@ export function createHttp({
         404: 'This item could not be found.',
         429: 'Too many requests. Please wait a moment.',
       };
+      if (response.status === 409 && /^\/community(?:\/|$)/.test(path))
+        messages[409] =
+          'A mention in this post is no longer available. Update the post and try again.';
       throw new ApiError(
         response.status,
         messages[response.status] ?? 'Friendly is temporarily unavailable. Please try again later.',
