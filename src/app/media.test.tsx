@@ -81,7 +81,7 @@ function live({
       );
     }
     if (path === '/community' && options.method === 'POST') {
-      text = JSON.parse(String(options.body)).text;
+      text = JSON.parse(String(options.body)).rich.markdown;
       publishCount++;
       return publish?.(text, publishCount) ?? json({ id: 10, accessHash: 'hash' });
     }
@@ -139,7 +139,7 @@ describe('media composing and publishing', () => {
     await user.click(screen.getByRole('button', { name: 'Post' }));
     await waitFor(() => expect(screen.queryByRole('list', { name: 'Attached media' })).toBeNull());
     expect(uploads(fetcher)).toHaveLength(3);
-    const text = JSON.parse(String(publications(fetcher)[1][1]?.body)).text as string;
+    const text = JSON.parse(String(publications(fetcher)[1][1]?.body)).rich.markdown as string;
     expect(text).toContain('![photo.png](https://api.getfriend.ly/files/download/1/file-1)');
     expect(text).toContain(
       '<video src="https://api.getfriend.ly/files/download/2/file-2" controls playsinline></video>',
@@ -174,7 +174,7 @@ describe('media composing and publishing', () => {
     expect(
       uploads(fetcher).map(([, options]) => ((options!.body as FormData).get('file') as File).name),
     ).toEqual(['photo.png', 'clip.mp4', 'clip.mp4']);
-    const text = JSON.parse(String(publications(fetcher)[0][1]?.body)).text as string;
+    const text = JSON.parse(String(publications(fetcher)[0][1]?.body)).rich.markdown as string;
     expect(text.startsWith('Keep my caption\n\n![photo.png]')).toBe(true);
     expect(text).toContain('/1/file-1');
     expect(text).toContain('/3/file-3');

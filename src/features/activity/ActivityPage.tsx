@@ -13,6 +13,7 @@ import { countLabel, unreadCount } from './service';
 import { personPath, postPath } from '../../shared/links';
 import { PersonLink } from '../../shared/people';
 import type { ActivityEvent, Person } from '../../domain/models';
+import { richTextExcerpt } from '../../shared/rich-text';
 
 const dateFormatter = new Intl.DateTimeFormat('en', {
   day: 'numeric',
@@ -36,7 +37,7 @@ function eventView(item: ActivityEvent): EventView {
       return {
         actor: item.post.owner,
         action: 'replied to your post',
-        text: item.post.text,
+        text: richTextExcerpt(item.post.text, item.post.entities),
         link: { to: postPath(item.post), label: 'Open reply' },
       };
     case 'indirectReplies':
@@ -44,7 +45,7 @@ function eventView(item: ActivityEvent): EventView {
         lead: 'New replies',
         actor: item.post.owner,
         action: 'in a thread by',
-        text: item.post.text,
+        text: richTextExcerpt(item.post.text, item.post.entities),
         link: { to: postPath(item.commonDenominator), label: 'Open replies' },
       };
     case 'friendRequest':

@@ -137,6 +137,20 @@ http://localhost и http://127.0.0.1, Safari — нет.
 значения требуют lossless JSON parser и строковых ID, а не тихого округления.
 Текст выводится как обычный текст; HTML из публикаций не исполняется.
 
+Посты API 2026.4.1 приходят как `rich: { markdown, entities }`; `entities` — объект
+с числовыми ключами в JSON (контракт Kotlin SDK). Адаптер сохраняет Markdown в
+`Post.text`, а сущности — отдельно в `Post.entities`. Старый строковый `text` всё ещё
+читается. Один маппер используется лентой, ветками, ответами и activity.
+Публикация отправляет `rich`, ответ — `replyTo: { post, continueThread: false }`,
+редактирование — `rich: { value: { markdown, entities } }`.
+
+Упоминания `friendly://entity?id=…` и HTML-форма `friendly-entity` из SDK (также
+`friendly.entity` из changelog) разрешаются в дереве Markdown перед очисткой HTML.
+Имя вставляется текстовым узлом, ссылка ведёт на профиль; цитаты и уведомления
+показывают имя без вложенных ссылок и загрузки медиа. При редактировании оставшиеся
+упоминания передаются как `{ type: "mention", userId }`, удалённые исключаются.
+Неподдерживаемые сущности имеют видимую заглушку; сохранить их с потерей данных нельзя.
+
 ## Публичные маршруты и приглашения
 
 Главная `/` показывает лендинг; `/login` и `/signup` — вход и регистрацию. После
@@ -155,6 +169,8 @@ API. Кеш друзей обновляется после успешного п
 
 Источники протокола:
 
+- https://git.getfriend.ly/knowledge/about/api/CHANGELOG.md (2026.4.1)
+- https://git.getfriend.ly/kotlin-sdk/commit/?id=51d1ade56ae6bc36a5144e013d1459a76acd3b3e
 - https://github.com/friendly-social/knowledge/tree/main/api
 - https://github.com/friendly-social/web/blob/dev/src/network/friendly-client.ts
 

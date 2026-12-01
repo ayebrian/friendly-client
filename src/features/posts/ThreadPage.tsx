@@ -70,7 +70,8 @@ function Thread() {
   const operation = useOperation(
     async (input: { mode: 'reply' | 'edit' | 'delete'; post: Post; text?: string }, signal) => {
       if (input.mode === 'delete') await gateway.deletePost(input.post.id, signal);
-      else if (input.mode === 'edit') await gateway.editPost(input.post.id, input.text!, signal);
+      else if (input.mode === 'edit')
+        await gateway.editPost(input.post.id, input.text!, signal, input.post.entities);
       else
         await gateway.publish(
           input.text!,
@@ -158,6 +159,7 @@ function Thread() {
                     <PostComposer
                       key={`${editor.mode}-${editor.post.id}`}
                       initial={editor.mode === 'edit' ? editor.post.text : ''}
+                      entities={editor.mode === 'edit' ? editor.post.entities : undefined}
                       label={
                         editor.mode === 'edit'
                           ? 'Edit post'

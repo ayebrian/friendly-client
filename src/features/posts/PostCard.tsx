@@ -118,7 +118,7 @@ export function PostCard({
           )}
         </header>
         {replyTo && <ReplyReference post={replyTo} targetId={replyTargetId} />}
-        {!post.deleted && <Markdown text={post.text} />}
+        {!post.deleted && <Markdown text={post.text} entities={post.entities} />}
         {!post.deleted && (
           <footer className="post-footer">
             {onReply ? (

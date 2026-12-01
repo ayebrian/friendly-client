@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import type { FriendlyGateway } from '../domain/gateway';
-import type { ActivityEvent, Person, Post, ReplyBranch } from '../domain/models';
+import type { ActivityEvent, Person, Post, ReplyBranch, RichEntities } from '../domain/models';
 import { ApiError } from '../shared/errors';
+import { richEntityIds } from '../shared/rich-text';
 import { createHttp } from './http';
 import type { HttpOptions } from './http';
 
@@ -23,15 +24,28 @@ const personSchema = z.object({
     .enum(['friends', 'incomingRequest', 'outgoingRequest', 'outgoingDecline', 'none'])
     .default('none'),
 });
-const plainPostSchema = z.object({
-  id,
-  accessHash: z.string(),
-  text: z.string(),
-  owner: personSchema,
-  instant,
-  edited: z.boolean().default(false),
-  replyPreviews: z.array(personSchema).default([]),
+const richEntitySchema = z.union([
+  z.object({ type: z.literal('mention'), user: personSchema }),
+  z
+    .object({ type: z.string().refine((type) => type !== 'mention') })
+    .transform(() => ({ type: 'unknown' as const })),
+]);
+const richSchema = z.object({
+  markdown: z.string(),
+  entities: z.record(z.string().regex(/^\d+$/), richEntitySchema),
 });
+const plainPostSchema = z
+  .object({
+    id,
+    accessHash: z.string(),
+    text: z.string().optional(),
+    rich: richSchema.optional(),
+    owner: personSchema,
+    instant,
+    edited: z.boolean().default(false),
+    replyPreviews: z.array(personSchema).default([]),
+  })
+  .refine((post) => post.rich !== undefined || post.text !== undefined);
 const activitySchema = z.object({
   id,
   instant,
@@ -105,7 +119,22 @@ function mapPost(value: unknown): Post {
       owner: { id: 0, nickname: '', description: '', interests: [] },
       deleted: true,
     };
-  return parse(plainPostSchema, value);
+  const { rich, text, ...post } = parse(plainPostSchema, value);
+  return { ...post, text: rich?.markdown ?? text!, ...(rich ? { entities: rich.entities } : {}) };
+}
+
+function richPayload(markdown: string, entities: RichEntities = {}) {
+  const payload: Record<string, { type: 'mention'; userId: number }> = {};
+  for (const id of richEntityIds(markdown)) {
+    const entity = entities[id];
+    if (!entity || entity.type !== 'mention')
+      throw new ApiError(
+        400,
+        'This post contains an unavailable mention or unsupported content. Remove it before saving.',
+      );
+    payload[id] = { type: 'mention', userId: entity.user.id };
+  }
+  return { markdown, entities: payload };
 }
 
 function mapBranch(value: unknown): ReplyBranch {
@@ -275,15 +304,18 @@ export function createFriendlyGateway(options: FriendlyGatewayOptions): Friendly
         fileSchema,
         await request('/community', {
           method: 'POST',
-          body: JSON.stringify({ text, ...(replyTo ? { replyTo } : {}) }),
+          body: JSON.stringify({
+            rich: richPayload(text),
+            ...(replyTo ? { replyTo: { post: replyTo, continueThread: false } } : {}),
+          }),
           signal,
         }),
       );
     },
-    async editPost(postId, text, signal) {
+    async editPost(postId, text, signal, entities) {
       await request(`/community/${postId}/edit`, {
         method: 'POST',
-        body: JSON.stringify({ text: { value: text } }),
+        body: JSON.stringify({ rich: { value: richPayload(text, entities) } }),
         signal,
       });
     },

@@ -140,8 +140,8 @@ describe('reply context', () => {
       ([url, options]) => apiPath(url) === '/community' && options?.method === 'POST',
     )![1]!;
     expect(JSON.parse(String(options.body))).toMatchObject({
-      text: 'Meet at six.',
-      replyTo: { id: 11, accessHash: 'hash-11' },
+      rich: { markdown: 'Meet at six.', entities: {} },
+      replyTo: { post: { id: 11, accessHash: 'hash-11' }, continueThread: false },
     });
   });
 
