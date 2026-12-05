@@ -27,7 +27,7 @@ self.addEventListener('push', (event) => {
       windows.forEach((client) => client.postMessage({ type: 'friendly:refresh' }));
       if (windows.some((client) => client.visibilityState === 'visible' && client.focused)) return;
       await self.registration.showNotification('New activity on Friendly', {
-        body: 'Open the app to see replies and friend requests.',
+        body: 'Open the app to see replies, mentions and friend requests.',
         tag: 'friendly-activity',
         data: { path: '/activity' },
       });

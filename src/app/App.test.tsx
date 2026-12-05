@@ -45,6 +45,18 @@ const event = {
   },
 };
 const auth = { id: 1, accessHash: 'test-hash' };
+const mentionPost = {
+  type: 'plain',
+  id: 11,
+  accessHash: 'mention-hash',
+  owner: { ...owner, nickname: 'Vera', accessHash: 'vera-hash' },
+  instant: event.instant,
+  rich: {
+    markdown: 'Hi ![](friendly://entity?id=0), join us!',
+    entities: { '0': { type: 'mention', user: { ...auth, nickname: 'Alex' } } },
+  },
+};
+const mentionEvent = { ...event, type: 'mention', id: 2, post: mentionPost };
 
 describe('session and notification integration', () => {
   it('revokes the server token before clearing the local session on sign out', async () => {
@@ -324,6 +336,44 @@ describe('session and notification integration', () => {
     expect(href('Open reply')).toBe('/post/110/reply-hash');
     await waitFor(() => expect(document.title).toBe('(3) Friendly'));
   });
+  it('renders a Rich Text mention and opens its post while marking the notification read', async () => {
+    localStorage.setItem('friendly.session.v2', JSON.stringify(auth));
+    history.replaceState(null, '', '/activity');
+    let isRead = false;
+    const fetcher = vi.fn<typeof fetch>(async (url, options) => {
+      switch (apiPath(url)) {
+        case '/activity/list':
+          return Response.json({ data: [{ ...mentionEvent, isRead }], nextId: null });
+        case '/activity/read/2':
+          if (options?.method !== 'POST') throw new Error('Expected POST');
+          isRead = true;
+          return new Response(null, { status: 204 });
+        case '/community/2/11/mention-hash':
+          return Response.json({
+            post: mentionPost,
+            upstream: [],
+            replies: { data: [], nextId: null },
+          });
+        default:
+          throw new Error(`Unexpected endpoint: ${apiPath(url)}`);
+      }
+    });
+    vi.stubGlobal('fetch', fetcher);
+    const user = userEvent.setup();
+    render(<App />);
+
+    expect(await screen.findByText('mentioned you in a post')).toBeTruthy();
+    expect(screen.getByText('Hi @Alex, join us!')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Vera' }).getAttribute('href')).toBe(
+      '/people/2/vera-hash',
+    );
+    expect(document.title).toBe('(1) Friendly');
+    await user.click(screen.getByRole('link', { name: 'Open post' }));
+    await screen.findByRole('heading', { name: 'Thread' });
+    expect(await screen.findByRole('link', { name: '@Alex' })).toBeTruthy();
+    await waitFor(() => expect(isRead).toBe(true));
+    await waitFor(() => expect(document.title).toBe('Friendly'));
+  });
   it('refreshes notifications after accepting a friend request from one', async () => {
     const anna = {
       id: 31,
@@ -366,9 +416,12 @@ describe('session and notification integration', () => {
     await user.click(await screen.findByRole('button', { name: 'Accept request' }));
     await waitFor(() => expect(document.title).toBe('Friendly'));
   });
-  it('polls activity on a different page without enabling push', async () => {
+  it.each([
+    ['New reply', { ...event, id: 2 }],
+    ['You were mentioned', mentionEvent],
+  ])('announces "%s" on a different page without enabling push', async (title, freshEvent) => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-    let events = [event];
+    let events: (typeof event | typeof mentionEvent)[] = [event];
     localStorage.setItem('friendly.session.v2', JSON.stringify(auth));
     history.replaceState(null, '', '/profile');
     vi.stubGlobal(
@@ -388,12 +441,12 @@ describe('session and notification integration', () => {
     );
     await screen.findByRole('heading', { name: 'Тестовый автор' });
     await waitFor(() => expect(document.title).toBe('(1) Friendly'));
-    events = [{ ...event, id: 2 }, event];
+    events = [freshEvent, event];
     await act(async () => {
       await vi.advanceTimersByTimeAsync(30_000);
     });
     await waitFor(() => expect(document.title).toBe('(2) Friendly'));
-    await screen.findByText('New reply');
+    await screen.findByText(title);
   });
   it('restores unread status and badge after a failed read', async () => {
     localStorage.setItem('friendly.session.v2', JSON.stringify(auth));

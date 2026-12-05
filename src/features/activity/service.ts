@@ -39,6 +39,11 @@ export function activitySummary(event: ActivityEvent): { title: string; descript
         title: 'New replies in a thread you follow',
         description: excerpt(richTextExcerpt(event.post.text, event.post.entities)),
       };
+    case 'mention':
+      return {
+        title: 'You were mentioned',
+        description: `${event.post.owner.nickname || 'Member'}: ${excerpt(richTextExcerpt(event.post.text, event.post.entities))}`,
+      };
     case 'friendRequest':
       return event.isMutual
         ? { title: 'New friend', description: `${event.from.nickname} accepted your request` }
