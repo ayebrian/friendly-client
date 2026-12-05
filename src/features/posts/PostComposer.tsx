@@ -69,7 +69,9 @@ export function PostComposer({
   const schema = z.object({
     text: z
       .string()
-      .trim()
+      // Whitespace can carry Markdown meaning (indented code and hard line breaks).
+      // Only normalize an entirely blank caption, including media-only drafts.
+      .transform((text) => (text.trim() ? text : ''))
       .refine(
         (text) => !!text || !!currentAttachments.current.length,
         'Write a few words or add media first.',
