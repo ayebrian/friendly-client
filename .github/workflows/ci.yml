@@ -21,5 +21,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+        env:
+          # Keep test forks within the capacity of the shared runner.
+          VITEST_MAX_WORKERS: '2'
       - run: npm run build
       - run: npm run proxy:build
