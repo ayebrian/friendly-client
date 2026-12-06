@@ -1,7 +1,7 @@
 import { PageHeader } from '../../shared/page-header';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useParams } from 'react-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import type { Post } from '../../domain/models';
 import { useRuntime } from '../../shared/runtime';
 import { useOperation } from '../../shared/use-operation';
@@ -9,7 +9,7 @@ import { ErrorNotice } from '../../shared/feedback';
 import { Button } from '../../shared/ui/button';
 import { errorMessage } from '../../shared/errors';
 import { PostCard } from './PostCard';
-import { PostComposer } from './PostComposer';
+import { PostComposer, type PostComposerHandle } from './PostComposer';
 import { ReplyReference } from './ReplyReference';
 import { PostListSkeleton } from './PostListSkeleton';
 
@@ -28,11 +28,8 @@ function Thread() {
   const valid = Number.isSafeInteger(postId) && postId >= 0 && !!accessHash;
   const [editor, setEditor] = useState<{ mode: 'reply' | 'edit'; post: Post } | null>(null);
   const [composerBusy, setComposerBusy] = useState(false);
-  const editorDirty = useRef(false);
   const editorElement = useRef<HTMLDivElement>(null);
-  const handleDirtyChange = useCallback((dirty: boolean) => {
-    editorDirty.current = dirty;
-  }, []);
+  const composer = useRef<PostComposerHandle>(null);
   // A Reply click from the feed arrives with this flag; open the editor once.
   const [autoReply] = useState(() => !!state?.reply);
   const autoReplyDone = useRef(!autoReply);
@@ -52,8 +49,8 @@ function Thread() {
       editorElement.current?.querySelector<HTMLElement>('[role="textbox"]')?.focus();
       return;
     }
-    if (editorDirty.current && !window.confirm('Switch editors and discard your draft?')) return;
-    setEditor(next);
+    if (composer.current) composer.current.confirmDiscard(() => setEditor(next));
+    else setEditor(next);
   }
   const query = useInfiniteQuery({
     queryKey: ['thread', postId, accessHash],
@@ -89,7 +86,7 @@ function Thread() {
   useEffect(() => {
     if (autoReplyDone.current || !main?.post || editor) return;
     autoReplyDone.current = true;
-    openEditor({ mode: 'reply', post: main.post });
+    setEditor({ mode: 'reply', post: main.post });
   }, [main, editor]);
   const rootPostId = (main?.upstream[0] ?? main?.post)?.id;
   const branches = [
@@ -98,28 +95,56 @@ function Thread() {
         [],
     ).values(),
   ];
-  const card = (post: Post, isMain = false, replyTo?: Post) => (
-    <PostCard
-      key={post.id}
-      post={post}
-      anchorId={`post-${post.id}`}
-      replyTargetId={replyTo ? `post-${replyTo.id}` : undefined}
-      main={isMain}
-      openThread={!isMain}
-      beforeOpen={() =>
-        !editorDirty.current || window.confirm('Open another thread and discard your draft?')
-      }
-      busy={operation.isPending || composerBusy}
-      replyTo={replyTo?.id === rootPostId ? undefined : replyTo}
-      onReply={() => openEditor({ mode: 'reply', post })}
-      onEdit={() => openEditor({ mode: 'edit', post })}
-      onDelete={async () => {
-        await operation.mutateAsync({ mode: 'delete', post });
-        setEditor(null);
-        await refresh();
-      }}
-    />
-  );
+  const card = (post: Post, isMain = false, replyTo?: Post) => {
+    const activeEditor = editor?.post.id === post.id ? editor : null;
+    const anchorId = `post-${post.id}`;
+    function closeEditor() {
+      setEditor(null);
+      requestAnimationFrame(() => {
+        document.getElementById(anchorId)?.focus({ preventScroll: true });
+      });
+    }
+    return (
+      <Fragment key={post.id}>
+        <PostCard
+          post={post}
+          anchorId={anchorId}
+          replyTargetId={replyTo ? `post-${replyTo.id}` : undefined}
+          main={isMain}
+          openThread={!isMain}
+          busy={operation.isPending || composerBusy}
+          replyTo={replyTo?.id === rootPostId ? undefined : replyTo}
+          onReply={() => openEditor({ mode: 'reply', post })}
+          onEdit={() => openEditor({ mode: 'edit', post })}
+          onDelete={async () => {
+            await operation.mutateAsync({ mode: 'delete', post });
+            if (activeEditor) closeEditor();
+            await refresh();
+          }}
+        />
+        {activeEditor && (
+          <div className="thread-editor" id="thread-editor" ref={editorElement}>
+            {activeEditor.mode === 'reply' && <ReplyReference post={post} targetId={anchorId} />}
+            <PostComposer
+              key={activeEditor.mode}
+              ref={composer}
+              initial={activeEditor.mode === 'edit' ? activeEditor.post.text : ''}
+              entities={activeEditor.mode === 'edit' ? activeEditor.post.entities : undefined}
+              label={activeEditor.mode === 'edit' ? 'Edit post' : `Reply to ${post.owner.nickname}`}
+              submitLabel={activeEditor.mode === 'edit' ? 'Save' : 'Send reply'}
+              onBusyChange={setComposerBusy}
+              onCancel={closeEditor}
+              onSubmit={async (text) => {
+                await operation.mutateAsync({ ...activeEditor, text });
+                closeEditor();
+                await refresh();
+              }}
+            />
+          </div>
+        )}
+      </Fragment>
+    );
+  };
   return (
     <section className="page-content thread-page">
       <PageHeader backTo="/community" backLabel="Back to feed">
@@ -151,32 +176,6 @@ function Thread() {
                   </details>
                 )}
                 {card(main.post, true, main.upstream.at(-1))}
-                {editor && (
-                  <div className="thread-editor" id="thread-editor" ref={editorElement}>
-                    {editor.mode === 'reply' && (
-                      <ReplyReference post={editor.post} targetId={`post-${editor.post.id}`} />
-                    )}
-                    <PostComposer
-                      key={`${editor.mode}-${editor.post.id}`}
-                      initial={editor.mode === 'edit' ? editor.post.text : ''}
-                      entities={editor.mode === 'edit' ? editor.post.entities : undefined}
-                      label={
-                        editor.mode === 'edit'
-                          ? 'Edit post'
-                          : `Reply to ${editor.post.owner.nickname}`
-                      }
-                      submitLabel={editor.mode === 'edit' ? 'Save' : 'Send reply'}
-                      onDirtyChange={handleDirtyChange}
-                      onBusyChange={setComposerBusy}
-                      onCancel={() => setEditor(null)}
-                      onSubmit={async (text) => {
-                        await operation.mutateAsync({ ...editor, text });
-                        setEditor(null);
-                        await refresh();
-                      }}
-                    />
-                  </div>
-                )}
                 <h2 className="section-title">Replies</h2>
                 {branches.length ? (
                   <div className="reply-branches">

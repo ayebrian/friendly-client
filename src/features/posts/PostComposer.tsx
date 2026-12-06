@@ -1,7 +1,7 @@
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { ClipboardPaste, Paperclip, X } from 'lucide-react';
 import { toast } from 'sonner';
 import type { FileDescriptor, RichEntities } from '../../domain/models';
@@ -19,6 +19,7 @@ import { readClipboardMedia } from '../../shared/media-transfer';
 import { maxAttachments, mediaAccept, mediaFile, mediaMarkup } from './media';
 
 type Attachment = { id: number; file: File; preview: string; uploaded?: FileDescriptor };
+export type PostComposerHandle = { confirmDiscard: (action: () => void) => void };
 
 export function PostComposer({
   initial = '',
@@ -27,7 +28,7 @@ export function PostComposer({
   submitLabel = 'Post',
   onSubmit,
   onCancel,
-  onDirtyChange,
+  ref,
   onBusyChange,
   compact = false,
 }: {
@@ -37,7 +38,7 @@ export function PostComposer({
   submitLabel?: string;
   onSubmit: (text: string) => Promise<unknown>;
   onCancel?: () => void;
-  onDirtyChange?: (dirty: boolean) => void;
+  ref?: Ref<PostComposerHandle>;
   onBusyChange?: (busy: boolean) => void;
   compact?: boolean;
 }) {
@@ -102,11 +103,10 @@ export function PostComposer({
     return () => onBusyChange?.(false);
   }, [pending, onBusyChange]);
   const dirty = form.formState.isDirty || !!attachments.length;
-  useEffect(() => {
-    onDirtyChange?.(dirty);
-    return () => onDirtyChange?.(false);
-  }, [dirty, onDirtyChange]);
   const guard = useUnsavedChanges(dirty && !pending);
+  useImperativeHandle(ref, () => ({ confirmDiscard: guard.confirmDiscard }), [
+    guard.confirmDiscard,
+  ]);
 
   function addFiles(files: File[]) {
     if (pending || lifetime.current.signal.aborted) return;

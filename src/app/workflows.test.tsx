@@ -225,29 +225,29 @@ describe('feed, drafts and form recovery', () => {
 
   it('keeps the draft when switching reply targets is declined', async () => {
     const user = userEvent.setup();
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    try {
-      renderFixtureApp(<App />);
-      await user.click((await screen.findAllByRole('link', { name: 'Open reply' }))[0]);
-      await screen.findByRole('heading', { name: 'Thread' });
-      const replies = screen.getAllByRole('button', { name: 'Reply' });
-      replies.at(-1)!.focus();
-      await user.keyboard('{Enter}');
-      const input = await screen.findByLabelText(/Reply to/);
-      await waitFor(() => expect(document.activeElement).toBe(input));
-      await user.type(input, 'Не потерять ответ');
-      await user.click(replies.at(-1)!);
-      expect(confirm).not.toHaveBeenCalled();
-      expect(input.textContent).toBe('Не потерять ответ');
-      await user.click(replies[0]);
-      expect(confirm).toHaveBeenCalledOnce();
-      expect(input.textContent).toBe('Не потерять ответ');
-      confirm.mockReturnValue(true);
-      await user.click(replies[0]);
-      expect((await screen.findByLabelText('Reply to Alex')).textContent).toBe('');
-    } finally {
-      confirm.mockRestore();
-    }
+    renderFixtureApp(<App />);
+    await user.click((await screen.findAllByRole('link', { name: 'Open reply' }))[0]);
+    await screen.findByRole('heading', { name: 'Thread' });
+    const replies = screen.getAllByRole('button', { name: 'Reply' });
+    const original = replies.at(-1)!;
+    const destination = replies[0];
+    original.focus();
+    await user.keyboard('{Enter}');
+    const input = await screen.findByLabelText(/Reply to/);
+    await waitFor(() => expect(document.activeElement).toBe(input));
+    expect(original.closest('article')?.nextElementSibling?.contains(input)).toBe(true);
+    await user.type(input, 'Не потерять ответ');
+    await user.click(original);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(input.textContent).toBe('Не потерять ответ');
+    await user.click(destination);
+    await user.click(await screen.findByRole('button', { name: 'Keep editing' }));
+    expect(input.textContent).toBe('Не потерять ответ');
+    await user.click(destination);
+    await user.click(await screen.findByRole('button', { name: 'Discard changes' }));
+    const nextInput = await screen.findByLabelText('Reply to Alex');
+    expect(destination.closest('article')?.nextElementSibling?.contains(nextInput)).toBe(true);
+    expect(nextInput.textContent).toBe('');
   });
 
   it('can clear an invalid avatar selection and still save the profile', async () => {
