@@ -70,7 +70,7 @@ function parse<T>(schema: z.ZodType<T>, value: unknown): T {
 
 /**
  * Activity types of the Friendly backend (ActivityDetailsSerializable): `new_reply`,
- * `indirect_replies` and `new_request`. `reply` is the name `new_reply` had before 2026-10-23.
+ * `indirect_replies`, `new_request` and `mention`. `reply` is the name `new_reply` had before 2026-10-23.
  * An entry whose type or payload is not understood stays visible as `unknown` instead of
  * failing the whole history.
  */
@@ -88,6 +88,11 @@ function mapActivity(value: z.infer<typeof activitySchema>): ActivityEvent {
       const commonDenominator = tryMapPost(value.commonDenominator);
       if (post && commonDenominator)
         return { ...base, kind: 'indirectReplies', post, commonDenominator };
+      break;
+    }
+    case 'mention': {
+      const post = tryMapPost(value.post);
+      if (post) return { ...base, kind: 'mention', post };
       break;
     }
     case 'new_request': {

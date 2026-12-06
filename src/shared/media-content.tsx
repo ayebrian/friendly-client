@@ -1,4 +1,5 @@
 import { useContext, useState } from 'react';
+import { ImageIcon } from 'lucide-react';
 import { Dialog, DialogTrigger, DialogContent, DialogTitle, DialogDescription } from './ui/dialog';
 import { Button } from './ui/button';
 import { RuntimeContext } from './runtime';
@@ -24,6 +25,44 @@ function mediaSource(source: string, baseUrl?: string) {
   }
 }
 
+function imageRequest(source: NonNullable<ReturnType<typeof mediaSource>>, proxyUrl?: string) {
+  if (source.trusted || source.url.protocol !== 'https:' || !proxyUrl) return null;
+  const proxy = new URL(proxyUrl, window.location.href);
+  proxy.searchParams.set('url', source.url.href);
+  return proxy;
+}
+
+function PreviewImage({ url, alt, proxied }: { url?: string; alt: string; proxied: boolean }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <span className="reply-thumbnail">
+      {url && !failed ? (
+        <img
+          src={url}
+          alt={alt}
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          crossOrigin={proxied ? 'anonymous' : undefined}
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <span role="img" aria-label={`${alt} (preview unavailable)`}>
+          <ImageIcon aria-hidden="true" />
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** A quote is already a link, so its preview must not add another control. */
+export function ImageThumbnail({ src, alt }: { src?: string; alt?: string }) {
+  const runtime = useContext(RuntimeContext);
+  const source = src ? mediaSource(src, runtime?.mediaBaseUrl) : null;
+  const proxy = source && imageRequest(source, runtime?.imageProxyUrl);
+  const url = proxy?.href ?? (source?.trusted ? source.url.href : undefined);
+  return <PreviewImage key={url} url={url} alt={alt || 'Photo'} proxied={!!proxy} />;
+}
+
 export function MediaContent({
   src,
   alt,
@@ -39,17 +78,14 @@ export function MediaContent({
   const [attempt, setAttempt] = useState(0);
   const source = src && mediaSource(src, runtime?.mediaBaseUrl);
   if (!source) return null;
-  const proxy =
-    kind === 'image' && !source.trusted && source.url.protocol === 'https:'
-      ? runtime?.imageProxyUrl
-      : undefined;
-  if (failed || (!source.trusted && !proxy && !approved))
+  const proxied = kind === 'image' ? imageRequest(source, runtime?.imageProxyUrl) : null;
+  if (failed || (!source.trusted && !proxied && !approved))
     return (
       <span className="external-media">
         <span className="external-media-description">
           <strong>{failed ? `Could not load ${kind}` : `External ${kind}`}</strong>
           <span>{source.url.hostname}</span>
-          {!source.trusted && !proxy && <span>Loading this media connects to that site.</span>}
+          {!source.trusted && !proxied && <span>Loading this media connects to that site.</span>}
         </span>
         <Button
           variant="outline"
@@ -63,8 +99,6 @@ export function MediaContent({
         </Button>
       </span>
     );
-  const proxied = proxy ? new URL(proxy, window.location.href) : null;
-  proxied?.searchParams.set('url', source.url.href);
   const url = proxied?.href ?? source.url.href;
   const onError = () => setFailed(true);
   if (kind === 'audio')

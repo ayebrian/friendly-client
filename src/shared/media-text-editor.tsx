@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type Ref } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, type Ref } from 'react';
 import { Textarea } from './ui/textarea';
 import { transferredFiles } from './media-transfer';
 
@@ -33,10 +33,34 @@ export function MediaTextEditor({
   ref?: Ref<HTMLDivElement>;
 }) {
   const editor = useRef<HTMLDivElement | null>(null);
-  const lastPaste = useRef({ signature: '', at: 0 });
+  const lastTransfer = useRef<{
+    signature: string;
+    at: number;
+    kind: 'paste' | 'beforeinput';
+  } | null>(null);
   const composing = useRef(false);
   const current = useRef({ onChange, onFiles, disabled });
   current.current = { onChange, onFiles, disabled };
+
+  const acceptFiles = useCallback((files: File[], kind: 'paste' | 'beforeinput') => {
+    if (current.current.disabled) return;
+    const signature = files.map((file) => `${file.name}:${file.type}:${file.size}`).join('|');
+    const previous = lastTransfer.current;
+    const at = performance.now();
+    // IMEs may emit the paired events in either order. Consume only the counterpart,
+    // so a second intentional paste of the same file still adds an attachment.
+    if (
+      previous &&
+      previous.kind !== kind &&
+      previous.signature === signature &&
+      at - previous.at < 250
+    ) {
+      lastTransfer.current = null;
+      return;
+    }
+    lastTransfer.current = { signature, at, kind };
+    current.current.onFiles(files);
+  }, []);
 
   useLayoutEffect(() => {
     const element = editor.current;
@@ -68,19 +92,11 @@ export function MediaTextEditor({
       const files = transferredFiles(event.dataTransfer);
       if (!files.length) return;
       event.preventDefault();
-      if (current.current.disabled) return;
-      const signature = files.map((file) => `${file.name}:${file.type}:${file.size}`).join('|');
-      // Some IMEs emit both paste and beforeinput for the same insertion.
-      if (
-        signature === lastPaste.current.signature &&
-        performance.now() - lastPaste.current.at < 250
-      )
-        return;
-      current.current.onFiles(files);
+      acceptFiles(files, 'beforeinput');
     };
     element.addEventListener('beforeinput', beforeInput);
     return () => element.removeEventListener('beforeinput', beforeInput);
-  }, []);
+  }, [acceptFiles]);
 
   return (
     <Textarea asChild className={`media-text-editor${compact ? ' composer-input' : ''}`}>
@@ -122,12 +138,7 @@ export function MediaTextEditor({
           const files = transferredFiles(event.clipboardData);
           if (files.length) {
             event.preventDefault();
-            if (disabled) return;
-            lastPaste.current = {
-              signature: files.map((file) => `${file.name}:${file.type}:${file.size}`).join('|'),
-              at: performance.now(),
-            };
-            onFiles(files);
+            acceptFiles(files, 'paste');
           } else {
             // Keep pasted formatting/HTML out of this Markdown editor.
             event.preventDefault();

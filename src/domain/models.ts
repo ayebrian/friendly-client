@@ -68,12 +68,14 @@ interface ActivityBase {
  * reply: `post` replied to one of the user's posts.
  * indirectReplies: `post`, a root post the user follows, got new replies;
  * `commonDenominator` is the closest post that leads to all of them.
+ * mention: `post` contains a mention of the signed-in user.
  * friendRequest: `from` sent a friend request, or accepted the user's request when `isMutual`.
  * unknown: an activity type this client does not understand yet.
  */
 export type ActivityEvent =
   | (ActivityBase & { kind: 'reply'; post: Post })
   | (ActivityBase & { kind: 'indirectReplies'; post: Post; commonDenominator: Post })
+  | (ActivityBase & { kind: 'mention'; post: Post })
   | (ActivityBase & { kind: 'friendRequest'; from: Person; isMutual: boolean })
   | (ActivityBase & { kind: 'unknown' });
 

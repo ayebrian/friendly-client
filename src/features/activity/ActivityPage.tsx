@@ -48,6 +48,13 @@ function eventView(item: ActivityEvent): EventView {
         text: richTextExcerpt(item.post.text, item.post.entities),
         link: { to: postPath(item.commonDenominator), label: 'Open replies' },
       };
+    case 'mention':
+      return {
+        actor: item.post.owner,
+        action: 'mentioned you in a post',
+        text: richTextExcerpt(item.post.text, item.post.entities),
+        link: { to: postPath(item.post), label: 'Open post' },
+      };
     case 'friendRequest':
       return {
         actor: item.from,
@@ -156,7 +163,7 @@ export function ActivityPage() {
             >
               {query.isError
                 ? 'Try again when your connection is restored.'
-                : 'New replies and friend requests will appear here automatically while the app is open.'}
+                : 'New replies, mentions and friend requests will appear here automatically while the app is open.'}
             </EmptyState>
           ) : (
             <ul className="activity-list">

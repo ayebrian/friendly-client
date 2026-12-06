@@ -18,6 +18,37 @@ const parser = unified()
   .use(remarkRehype, { allowDangerousHtml: true })
   .use(rehypeRaw);
 const textNode = (value: string): Node => ({ type: 'text', value });
+const excerptBoundaries = new Set([
+  'br',
+  'hr',
+  'p',
+  'div',
+  'blockquote',
+  'pre',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'ul',
+  'ol',
+  'li',
+  'dl',
+  'dt',
+  'dd',
+  'table',
+  'thead',
+  'tbody',
+  'tfoot',
+  'tr',
+  'td',
+  'th',
+  'section',
+  'article',
+  'figure',
+  'figcaption',
+]);
 
 /** Work on parsed nodes so examples in code and ordinary URLs stay literal. */
 function references(
@@ -91,7 +122,8 @@ export function richTextExcerpt(markdown: string, entities?: RichEntities): stri
     if (node.tagName === 'img') return '[Image]';
     if (node.tagName === 'audio') return '[Audio]';
     if (node.tagName === 'video') return '[Video]';
-    return (node.children ?? []).map(plain).join('');
+    const content = (node.children ?? []).map(plain).join('');
+    return node.tagName && excerptBoundaries.has(node.tagName) ? ` ${content} ` : content;
   };
   return plain(tree).replace(/\s+/g, ' ').trim();
 }

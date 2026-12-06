@@ -11,7 +11,7 @@ import {
 import userEvent from '@testing-library/user-event';
 import { renderApp as render, apiPath } from './render-app.test-utils';
 import { App } from './App';
-import { Markdown } from '../shared/markdown';
+import { Markdown, MarkdownExcerpt } from '../shared/markdown';
 import { RuntimeContext } from '../shared/runtime';
 import { createFixtureGateway } from './fixture-gateway.test-utils';
 
@@ -198,6 +198,65 @@ describe('media composing and publishing', () => {
     expect(editor.textContent).toBe('Plain text still pastes');
     expect(editor.querySelector('img')).toBeNull();
   });
+
+  it('keeps code indentation and hard line breaks intact when publishing Markdown', async () => {
+    const fetcher = live();
+    const user = userEvent.setup();
+    render(<App />);
+    const editor = await screen.findByLabelText('What is happening?');
+    const markdown = '    console.log("code");\n\nHard break  \nnext line  ';
+    editor.textContent = markdown;
+    fireEvent.input(editor);
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    expect(document.querySelector('.composer-preview pre code')?.textContent).toContain(
+      'console.log("code");',
+    );
+    await user.click(screen.getByRole('button', { name: 'Post' }));
+    await waitFor(() => expect(publications(fetcher)).toHaveLength(1));
+    expect(JSON.parse(String(publications(fetcher)[0][1]?.body)).rich.markdown).toBe(markdown);
+    await waitFor(() => expect(document.querySelector('.post-list pre code')).toBeTruthy());
+  });
+
+  it('rejects whitespace-only drafts and omits blank captions from media-only posts', async () => {
+    const fetcher = live();
+    const user = userEvent.setup();
+    render(<App />);
+    const editor = await screen.findByLabelText('What is happening?');
+    editor.textContent = ' \n\t ';
+    fireEvent.input(editor);
+    await user.click(screen.getByRole('button', { name: 'Post' }));
+    await screen.findByText('Write a few words or add media first.');
+    expect(publications(fetcher)).toHaveLength(0);
+    await user.upload(screen.getByLabelText('Choose media files'), image());
+    await user.click(screen.getByRole('button', { name: 'Post' }));
+    await waitFor(() => expect(publications(fetcher)).toHaveLength(1));
+    expect(JSON.parse(String(publications(fetcher)[0][1]?.body)).rich.markdown).toBe(
+      '![photo.png](https://api.getfriend.ly/files/download/1/file-1)',
+    );
+  });
+
+  it.each(['paste-first', 'beforeinput-first'] as const)(
+    'attaches a paired Android paste once in %s order and still accepts a second intentional paste',
+    async (order) => {
+      live();
+      render(<App />);
+      const editor = await screen.findByLabelText('What is happening?');
+      const data = transfer([image()]);
+      const paste = () => fireEvent.paste(editor, { clipboardData: data });
+      const input = () => beforeInput(editor, data);
+      if (order === 'paste-first') {
+        paste();
+        input();
+      } else {
+        input();
+        paste();
+      }
+      expect(screen.getByRole('list', { name: 'Attached media' }).children.length).toBe(1);
+      paste();
+      input();
+      expect(screen.getByRole('list', { name: 'Attached media' }).children.length).toBe(2);
+    },
+  );
 
   it('reads media with the explicit clipboard button and recovers from denied clipboard access', async () => {
     live();
@@ -393,6 +452,36 @@ describe('media composing and publishing', () => {
       'Download',
     ]);
     expect(screen.getAllByRole('button', { name: 'Load image' })).toHaveLength(3);
+  });
+
+  it('loads external quote previews only through the configured proxy', () => {
+    const text = '![Remote](https://images.example.com/photo.png?version=1)';
+    const runtime = {
+      gateway: createFixtureGateway().gateway,
+      userId: 1,
+      enablePush: async () => {},
+      disablePush: async () => {},
+      logout: async () => {},
+    };
+    const view = renderMarkup(
+      <RuntimeContext value={runtime}>
+        <MarkdownExcerpt text={text} />
+      </RuntimeContext>,
+    );
+    expect(view.container.querySelector('img')).toBeNull();
+    expect(screen.getByRole('img', { name: 'Remote (preview unavailable)' })).toBeTruthy();
+    view.rerender(
+      <RuntimeContext value={{ ...runtime, imageProxyUrl: 'https://proxy.example.com/image' }}>
+        <MarkdownExcerpt text={text} />
+      </RuntimeContext>,
+    );
+    const expected = new URL('https://proxy.example.com/image');
+    expected.searchParams.set('url', 'https://images.example.com/photo.png?version=1');
+    const preview = screen.getByRole('img', { name: 'Remote' });
+    expect(preview.getAttribute('src')).toBe(expected.href);
+    expect(preview.getAttribute('crossorigin')).toBe('anonymous');
+    fireEvent.error(preview);
+    expect(view.container.querySelector('img')).toBeNull();
   });
 
   it('loads external HTTPS images through the proxy automatically, keeps Friendly files local and never falls back after errors', async () => {
