@@ -120,6 +120,7 @@ describe('reply context', () => {
     );
     const editor = await screen.findByRole('textbox', { name: 'Reply to Same author' });
     const composer = document.getElementById('thread-editor')!;
+    expect(document.getElementById('post-11')!.nextElementSibling).toBe(composer);
     expect(within(composer).getByRole('link', { name: /Replying to/ }).textContent).toContain(
       'The park entrance.',
     );
@@ -145,7 +146,7 @@ describe('reply context', () => {
     });
   });
 
-  it('asks before leaving a thread with an unsent reply draft', async () => {
+  it('uses one dialog for leaving a thread with an unsent reply draft', async () => {
     const user = userEvent.setup();
     openThread({ replies: [{ type: 'single', post: first }] });
     await screen.findByText('The park entrance.');
@@ -156,20 +157,21 @@ describe('reply context', () => {
       await screen.findByRole('textbox', { name: 'Reply to Same author' }),
       'Half-written thought',
     );
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const confirm = vi.spyOn(window, 'confirm');
     const open = document.getElementById('post-11')!.querySelector('.post-open')!;
     fireEvent.click(open);
-    expect(confirm).toHaveBeenCalledWith('Open another thread and discard your draft?');
+    const dialog = await screen.findByRole('alertdialog');
+    expect(confirm).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole('button', { name: 'Keep editing' }));
     expect(location.pathname).toBe('/post/10/hash-10');
     expect(screen.getByRole('textbox', { name: 'Reply to Same author' }).textContent).toBe(
       'Half-written thought',
     );
-    confirm.mockReturnValue(true);
     fireEvent.click(open);
-    // The composer's own navigation guard confirms the discard, then the route changes.
     await user.click(await screen.findByRole('button', { name: 'Discard changes' }));
     await waitFor(() => expect(location.pathname).toBe('/post/11/hash-11'));
     expect(screen.queryByRole('textbox', { name: 'Reply to Same author' })).toBeNull();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     confirm.mockRestore();
   });
 

@@ -34,7 +34,6 @@ export function PostCard({
   anchorId,
   replyTargetId,
   openThread = false,
-  beforeOpen,
 }: {
   post: Post;
   main?: boolean;
@@ -46,7 +45,6 @@ export function PostCard({
   anchorId?: string;
   replyTargetId?: string;
   openThread?: boolean;
-  beforeOpen?: () => boolean;
 }) {
   const { userId } = useRuntime();
   const participants = (post.replyPreviews ?? [])
@@ -69,7 +67,6 @@ export function PostCard({
           onClick={(event) => {
             // Keep text selection from turning into navigation.
             if (window.getSelection()?.toString()) event.preventDefault();
-            else if (beforeOpen && !beforeOpen()) event.preventDefault();
           }}
         />
       )}

@@ -1093,7 +1093,7 @@ html body[data-scroll-locked] {
 .post-avatar {
   position: relative;
 }
-.reply-branch.thread .post-card:not(:last-child) .post-avatar::after {
+.reply-branch.thread .post-card:not(:last-of-type) .post-avatar::after {
   content: '';
   position: absolute;
   top: 44px;
