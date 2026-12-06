@@ -4,7 +4,8 @@ import remarkBreaks from 'remark-breaks';
 import remarkGemoji from 'remark-gemoji';
 import rehypeRaw from 'rehype-raw';
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
-import { MediaContent } from './media-content';
+import type { Element, Root } from 'hast';
+import { ImageThumbnail, MediaContent } from './media-content';
 import { Link } from 'react-router';
 import type { RichEntities } from '../domain/models';
 import { rehypeRichEntities } from './rich-text';
@@ -25,31 +26,60 @@ const sanitizeSchema = {
   protocols: { ...defaultSchema.protocols, src: [...(defaultSchema.protocols?.src ?? []), 'blob'] },
 };
 
-// Quotes remain text: no nested links, image dialogs or media downloads.
+/** Place the first real image beside the excerpt, outside its two-line clamp. */
+function rehypeQuoteThumbnail() {
+  return (tree: Root) => {
+    let photo: Element | undefined;
+    function moveImages(parent: Root | Element) {
+      for (let index = 0; index < parent.children.length; index++) {
+        const node = parent.children[index];
+        if (node.type !== 'element') continue;
+        if (node.tagName === 'img') {
+          if (!photo && typeof node.properties.src === 'string' && node.properties.src)
+            photo = node;
+          parent.children.splice(index--, 1);
+        } else {
+          moveImages(node);
+        }
+      }
+    }
+    moveImages(tree);
+    tree.children = [
+      {
+        type: 'element',
+        tagName: 'div',
+        properties: { className: ['reply-excerpt'] },
+        children: tree.children.filter((node) => node.type !== 'doctype'),
+      },
+    ];
+    if (photo) tree.children.push(photo);
+  };
+}
+
+// Flatten interactive content so the surrounding reply link remains the single target.
 export function MarkdownExcerpt({ text, entities }: { text: string; entities?: RichEntities }) {
   return (
-    <div className="reply-excerpt">
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm, remarkBreaks, remarkGemoji]}
-        rehypePlugins={[
-          rehypeRaw,
-          [rehypeRichEntities, { entities }],
-          [rehypeSanitize, sanitizeSchema],
-        ]}
-        components={{
-          a: ({ children }) => <span>{children}</span>,
-          img: ({ alt }) => <span>[Image{alt ? `: ${alt}` : ''}]</span>,
-          audio: () => <span>[Audio]</span>,
-          video: () => <span>[Video]</span>,
-          input: () => null,
-          details: ({ children }) => <div>{children}</div>,
-          summary: ({ children }) => <span>{children}</span>,
-          hr: () => <span> · </span>,
-        }}
-      >
-        {text}
-      </ReactMarkdown>
-    </div>
+    <ReactMarkdown
+      remarkPlugins={[remarkGfm, remarkBreaks, remarkGemoji]}
+      rehypePlugins={[
+        rehypeRaw,
+        [rehypeRichEntities, { entities }],
+        [rehypeSanitize, sanitizeSchema],
+        rehypeQuoteThumbnail,
+      ]}
+      components={{
+        a: ({ children }) => <span>{children}</span>,
+        img: ({ src, alt }) => <ImageThumbnail src={src} alt={alt} />,
+        audio: () => <span>[Audio]</span>,
+        video: () => <span>[Video]</span>,
+        input: () => null,
+        details: ({ children }) => <div>{children}</div>,
+        summary: ({ children }) => <span>{children}</span>,
+        hr: () => <span> · </span>,
+      }}
+    >
+      {text}
+    </ReactMarkdown>
   );
 }
 

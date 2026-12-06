@@ -1102,7 +1102,8 @@ html body[data-scroll-locked] {
   border-left: 1px solid var(--border);
 }
 .reply-context {
-  display: block;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   min-width: 0;
   padding: var(--space-xs) var(--space-sm);
   margin-block: var(--space-xs) var(--space-sm);
@@ -1123,6 +1124,7 @@ html body[data-scroll-locked] {
   outline-offset: -2px;
 }
 .reply-context-label {
+  grid-column: 1;
   display: flex;
   align-items: baseline;
   gap: var(--space-2xs);
@@ -1139,6 +1141,7 @@ html body[data-scroll-locked] {
   font-weight: 600;
 }
 .reply-excerpt {
+  grid-column: 1;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -1156,6 +1159,28 @@ html body[data-scroll-locked] {
 .reply-excerpt p + p::before,
 .reply-excerpt li + li::before {
   content: ' ';
+}
+.reply-thumbnail {
+  grid-area: 1 / 2 / span 2;
+  align-self: center;
+  margin-inline-start: var(--space-sm);
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--muted);
+}
+.reply-thumbnail img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.reply-thumbnail svg {
+  width: 18px;
+  height: 18px;
 }
 .deleted-post .post-content {
   grid-column: 2;

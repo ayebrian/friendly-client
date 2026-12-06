@@ -173,10 +173,10 @@ describe('reply context', () => {
     confirm.mockRestore();
   });
 
-  it('renders deleted and media-only parents without downloading media or nesting interactive content', async () => {
+  it('shows one photo beside the quote without adding nested controls or loading other media', async () => {
     const media = post(
       11,
-      '![Beach](https://example.com/photo.png)\n<video src="https://example.com/video.mp4" controls></video>\n<audio src="https://example.com/audio.mp3" controls></audio>\n[Details](https://example.com)',
+      '![Beach](https://api.getfriend.ly/files/download/21/beach)\n![Second photo](https://api.getfriend.ly/files/download/22/second)\n<video src="https://example.com/video.mp4" controls></video>\n<audio src="https://example.com/audio.mp3" controls></audio>\n[Details](https://example.com)',
     );
     const deleted = { type: 'deleted', id: 12, accessHash: 'hash-12', instant: root.instant };
     openThread({ replies: [{ type: 'thread', thread: [media, deleted, last] }] });
@@ -184,10 +184,18 @@ describe('reply context', () => {
     const mediaQuote = within(document.getElementById('post-12')!).getByRole('link', {
       name: /Replying to/,
     });
-    expect(mediaQuote.textContent).toContain('[Image: Beach]');
+    expect(mediaQuote.textContent).not.toContain('[Image');
+    const thumbnail = within(mediaQuote).getByRole('img', { name: 'Beach' });
+    expect(thumbnail.getAttribute('src')).toBe('https://api.getfriend.ly/files/download/21/beach');
+    expect(thumbnail.closest('.reply-excerpt')).toBeNull();
+    expect(within(mediaQuote).getAllByRole('img')).toHaveLength(1);
     expect(mediaQuote.textContent).toContain('[Video]');
     expect(mediaQuote.textContent).toContain('[Audio]');
-    expect(mediaQuote.querySelector('a, button, img, audio, video')).toBeNull();
+    expect(mediaQuote.querySelector('a, button, audio, video')).toBeNull();
+    fireEvent.error(thumbnail);
+    expect(
+      within(mediaQuote).getByRole('img', { name: 'Beach (preview unavailable)' }),
+    ).toBeTruthy();
     const deletedQuote = within(document.getElementById('post-13')!).getByRole('link', {
       name: /Replying to a deleted post/,
     });

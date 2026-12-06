@@ -11,7 +11,7 @@ import {
 import userEvent from '@testing-library/user-event';
 import { renderApp as render, apiPath } from './render-app.test-utils';
 import { App } from './App';
-import { Markdown } from '../shared/markdown';
+import { Markdown, MarkdownExcerpt } from '../shared/markdown';
 import { RuntimeContext } from '../shared/runtime';
 import { createFixtureGateway } from './fixture-gateway.test-utils';
 
@@ -452,6 +452,36 @@ describe('media composing and publishing', () => {
       'Download',
     ]);
     expect(screen.getAllByRole('button', { name: 'Load image' })).toHaveLength(3);
+  });
+
+  it('loads external quote previews only through the configured proxy', () => {
+    const text = '![Remote](https://images.example.com/photo.png?version=1)';
+    const runtime = {
+      gateway: createFixtureGateway().gateway,
+      userId: 1,
+      enablePush: async () => {},
+      disablePush: async () => {},
+      logout: async () => {},
+    };
+    const view = renderMarkup(
+      <RuntimeContext value={runtime}>
+        <MarkdownExcerpt text={text} />
+      </RuntimeContext>,
+    );
+    expect(view.container.querySelector('img')).toBeNull();
+    expect(screen.getByRole('img', { name: 'Remote (preview unavailable)' })).toBeTruthy();
+    view.rerender(
+      <RuntimeContext value={{ ...runtime, imageProxyUrl: 'https://proxy.example.com/image' }}>
+        <MarkdownExcerpt text={text} />
+      </RuntimeContext>,
+    );
+    const expected = new URL('https://proxy.example.com/image');
+    expected.searchParams.set('url', 'https://images.example.com/photo.png?version=1');
+    const preview = screen.getByRole('img', { name: 'Remote' });
+    expect(preview.getAttribute('src')).toBe(expected.href);
+    expect(preview.getAttribute('crossorigin')).toBe('anonymous');
+    fireEvent.error(preview);
+    expect(view.container.querySelector('img')).toBeNull();
   });
 
   it('loads external HTTPS images through the proxy automatically, keeps Friendly files local and never falls back after errors', async () => {
