@@ -795,6 +795,11 @@ html body[data-scroll-locked] {
   border-radius: var(--radius);
   overflow: hidden;
 }
+.markdown .image-trigger:not([data-loaded]) {
+  min-width: min(320px, 100%);
+  min-height: 200px;
+  background: var(--muted);
+}
 .image-dialog img {
   max-height: 75dvh;
   max-width: 100%;
