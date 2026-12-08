@@ -3,6 +3,12 @@ import { ImageIcon } from 'lucide-react';
 import { Dialog, DialogTrigger, DialogContent, DialogTitle, DialogDescription } from './ui/dialog';
 import { Button } from './ui/button';
 import { RuntimeContext } from './runtime';
+import {
+  FEED_IMAGE_WIDTH,
+  proxyImageUrl,
+  THUMBNAIL_WIDTH,
+  type VariantWidth,
+} from './image-variant';
 
 /** Only our origin, local previews and gateway downloads load without consent. */
 function mediaSource(source: string, baseUrl?: string) {
@@ -25,25 +31,45 @@ function mediaSource(source: string, baseUrl?: string) {
   }
 }
 
-function imageRequest(source: NonNullable<ReturnType<typeof mediaSource>>, proxyUrl?: string) {
-  if (source.trusted || source.url.protocol !== 'https:' || !proxyUrl) return null;
-  const proxy = new URL(proxyUrl, window.location.href);
-  proxy.searchParams.set('url', source.url.href);
-  return proxy;
+/**
+ * External HTTPS images load only through the proxy. Friendly downloads use it just for a
+ * resized `width`; their original still loads directly, and so do same-origin and blob files.
+ */
+function imageRequest(
+  source: NonNullable<ReturnType<typeof mediaSource>>,
+  proxyUrl?: string,
+  width?: VariantWidth,
+) {
+  if (source.url.protocol !== 'https:' || !proxyUrl) return null;
+  if (source.trusted && (!width || source.url.origin === window.location.origin)) return null;
+  return proxyImageUrl(source.url, proxyUrl, width);
 }
 
-function PreviewImage({ url, alt, proxied }: { url?: string; alt: string; proxied: boolean }) {
-  const [failed, setFailed] = useState(false);
+function PreviewImage({
+  url,
+  fallback,
+  alt,
+  proxied,
+}: {
+  url?: string;
+  fallback?: string;
+  alt: string;
+  proxied: boolean;
+}) {
+  // A failed resized Friendly download falls back to its direct original; nothing else does.
+  const [attempt, setAttempt] = useState<'primary' | 'fallback' | 'failed'>('primary');
+  const src = attempt === 'primary' ? url : attempt === 'fallback' ? fallback : undefined;
   return (
     <span className="reply-thumbnail">
-      {url && !failed ? (
+      {src ? (
         <img
-          src={url}
+          key={src}
+          src={src}
           alt={alt}
           loading="lazy"
           referrerPolicy="no-referrer"
-          crossOrigin={proxied ? 'anonymous' : undefined}
-          onError={() => setFailed(true)}
+          crossOrigin={proxied && attempt === 'primary' ? 'anonymous' : undefined}
+          onError={() => setAttempt(attempt === 'primary' && fallback ? 'fallback' : 'failed')}
         />
       ) : (
         <span role="img" aria-label={`${alt} (preview unavailable)`}>
@@ -58,9 +84,18 @@ function PreviewImage({ url, alt, proxied }: { url?: string; alt: string; proxie
 export function ImageThumbnail({ src, alt }: { src?: string; alt?: string }) {
   const runtime = useContext(RuntimeContext);
   const source = src ? mediaSource(src, runtime?.mediaBaseUrl) : null;
-  const proxy = source && imageRequest(source, runtime?.imageProxyUrl);
-  const url = proxy?.href ?? (source?.trusted ? source.url.href : undefined);
-  return <PreviewImage key={url} url={url} alt={alt || 'Photo'} proxied={!!proxy} />;
+  const proxy = source && imageRequest(source, runtime?.imageProxyUrl, THUMBNAIL_WIDTH);
+  const direct = source?.trusted ? source.url.href : undefined;
+  const url = proxy?.href ?? direct;
+  return (
+    <PreviewImage
+      key={url}
+      url={url}
+      fallback={proxy ? direct : undefined}
+      alt={alt || 'Photo'}
+      proxied={!!proxy}
+    />
+  );
 }
 
 export function MediaContent({
@@ -77,16 +112,22 @@ export function MediaContent({
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState(false);
+  const [direct, setDirect] = useState(false);
   const source = src && mediaSource(src, runtime?.mediaBaseUrl);
   if (!source) return null;
+  // The feed shows a copy sized for the column; the dialog shows the original.
+  const resized =
+    kind === 'image' && !direct
+      ? imageRequest(source, runtime?.imageProxyUrl, FEED_IMAGE_WIDTH)
+      : null;
   const proxied = kind === 'image' ? imageRequest(source, runtime?.imageProxyUrl) : null;
-  if (failed || (!source.trusted && !proxied && !approved))
+  if (failed || (!source.trusted && !resized && !approved))
     return (
       <span className="external-media">
         <span className="external-media-description">
           <strong>{failed ? `Could not load ${kind}` : `External ${kind}`}</strong>
           <span>{source.url.hostname}</span>
-          {!source.trusted && !proxied && <span>Loading this media connects to that site.</span>}
+          {!source.trusted && !resized && <span>Loading this media connects to that site.</span>}
         </span>
         <Button
           variant="outline"
@@ -100,7 +141,8 @@ export function MediaContent({
         </Button>
       </span>
     );
-  const url = proxied?.href ?? source.url.href;
+  const original = proxied?.href ?? source.url.href;
+  const url = resized?.href ?? original;
   const onError = () => setFailed(true);
   if (kind === 'audio')
     return <audio key={attempt} src={url} controls preload="none" onError={onError} />;
@@ -120,14 +162,14 @@ export function MediaContent({
           aria-label={`Open image: ${alt || 'photo'}`}
         >
           <img
-            key={attempt}
+            key={`${attempt}:${url}`}
             src={url}
             alt={alt ?? ''}
             loading="lazy"
             referrerPolicy="no-referrer"
-            crossOrigin={proxied ? 'anonymous' : undefined}
+            crossOrigin={resized ? 'anonymous' : undefined}
             onLoad={() => setLoaded(true)}
-            onError={onError}
+            onError={source.trusted && resized ? () => setDirect(true) : onError}
           />
         </Button>
       </DialogTrigger>
@@ -135,7 +177,7 @@ export function MediaContent({
         <DialogTitle>{alt || 'Image'}</DialogTitle>
         <DialogDescription className="sr-only">View the image at full size</DialogDescription>
         <img
-          src={url}
+          src={original}
           alt={alt ?? ''}
           referrerPolicy="no-referrer"
           crossOrigin={proxied ? 'anonymous' : undefined}

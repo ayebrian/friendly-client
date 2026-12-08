@@ -33,7 +33,7 @@ export function PersonPage() {
       ) : (
         <>
           <div className="profile-person">
-            <Avatar name={query.data.user.nickname} file={query.data.user.avatar} />
+            <Avatar name={query.data.user.nickname} file={query.data.user.avatar} size={64} />
             <div>
               <h2>{query.data.user.nickname}</h2>
               <SocialLink person={query.data.user} />
