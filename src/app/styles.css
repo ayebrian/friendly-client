@@ -786,6 +786,27 @@ html body[data-scroll-locked] {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+/* Links leaving Friendly read as text: underline plus an arrow, no accent colour.
+   Mentions of people keep the accent, they stay inside the app. */
+.markdown a.link-out {
+  color: inherit;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  text-decoration-thickness: 1px;
+}
+.markdown a.link-out:hover {
+  text-decoration-color: currentColor;
+}
+.link-out-icon {
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  margin-left: 1px;
+  vertical-align: -0.1em;
+  color: var(--muted-foreground);
+}
+.markdown a.link-out:has(.image-trigger, .external-media, video, audio) > .link-out-icon {
+  display: none;
+}
 .markdown .image-trigger {
   display: block;
   width: auto;

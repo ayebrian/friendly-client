@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { ArrowUpRight } from 'lucide-react';
 import type { Person } from '../domain/models';
 import { Avatar } from './feedback';
 import { personPath, safeExternalLink } from './links';
@@ -56,7 +57,8 @@ export function SocialLink({ person }: { person: Person }) {
   const href = safeExternalLink(person.socialLink);
   return href ? (
     <a className="social-link" href={href} target="_blank" rel="noopener noreferrer">
-      {new URL(href).hostname} ↗
+      {new URL(href).hostname}
+      <ArrowUpRight className="link-out-icon" aria-hidden="true" />
     </a>
   ) : null;
 }
