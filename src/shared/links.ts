@@ -17,19 +17,51 @@ export function safeExternalLink(value: string | null | undefined): string | und
   }
 }
 
-export function parseInvitation(value: string): { userId: number; token: string } | null {
+/** A friend token as the Friendly backend issues it: 16 characters of a URL-safe alphabet. */
+const friendToken = /^[A-Za-z0-9_~.-]{16}$/;
+
+/** Host of the invitation links every Friendly app shares and understands. */
+export const INVITE_HOST = 'invite.getfriend.ly';
+
+export interface Invitation {
+  token: string;
+  /** Present only in links of older versions of this client (`add/<userId>/<token>`). */
+  userId?: number;
+}
+
+/**
+ * Reads an invitation from a link or reference: `https://invite.getfriend.ly/<token>` of the
+ * official apps, `getfriend.ly/#/invite/<token>` it redirects to, `friendly://add/<token>`,
+ * this client's `/invite#?reference=add/<token>` and `/redirect/add/<token>`, and the older
+ * `add/<userId>/<token>` form. The backend accepts a friend by the token alone.
+ */
+export function parseInvitation(value: string): Invitation | null {
   try {
     let reference = value.trim();
-    if (/^https?:\/\//i.test(reference)) {
+    if (/^friendly:\/\//i.test(reference)) {
       const url = new URL(reference);
-      reference =
-        new URLSearchParams(url.hash.replace(/^#\??/, '')).get('reference') ??
-        decodeURIComponent(url.pathname.replace(/^\/redirect\//, ''));
+      if (url.host.toLowerCase() !== 'add') return null;
+      reference = `add${url.pathname}`;
+    } else if (/^https?:\/\//i.test(reference)) {
+      const url = new URL(reference);
+      const appInvite = /^#\/invite\/([^/?#]+)$/.exec(url.hash);
+      if (url.hostname.toLowerCase() === INVITE_HOST) reference = url.pathname.slice(1);
+      else if (appInvite) reference = appInvite[1];
+      else if (url.pathname.startsWith('/redirect/')) reference = url.pathname.slice(10);
+      else {
+        const param = new URLSearchParams(url.hash.replace(/^#\??/, '')).get('reference');
+        if (param === null) return null;
+        reference = param;
+      }
+      reference = decodeURIComponent(reference);
     }
-    const match = /^add\/(\d+)\/([^/\s]+)$/.exec(reference);
-    if (!match) return null;
-    const userId = Number(match[1]);
-    return Number.isSafeInteger(userId) && userId > 0 ? { userId, token: match[2] } : null;
+    const legacy = /^add\/(\d+)\/([^/\s]+)$/.exec(reference);
+    if (legacy) {
+      const userId = Number(legacy[1]);
+      return Number.isSafeInteger(userId) && userId > 0 ? { userId, token: legacy[2] } : null;
+    }
+    const token = reference.replace(/^add\//, '');
+    return friendToken.test(token) ? { token } : null;
   } catch {
     return null;
   }
@@ -47,8 +79,17 @@ export function invitationReference(location: { pathname: string; hash: string }
   return new URLSearchParams(location.hash.replace(/^#\??/, '')).get('reference');
 }
 
-export function invitationUrl(origin: string, userId: number, token: string): string {
-  return `${origin}/invite#?reference=${encodeURIComponent(`add/${userId}/${token}`)}`;
+/** The link to share: every Friendly app, including this client, accepts it. */
+export function invitationUrl(token: string): string {
+  return `https://${INVITE_HOST}/${encodeURIComponent(token)}`;
+}
+
+/** Fragment that keeps an invitation in this client's URL through sign-in and reloads. */
+export function invitationHash(invitation: Invitation): string {
+  const reference = invitation.userId
+    ? `add/${invitation.userId}/${invitation.token}`
+    : `add/${invitation.token}`;
+  return `#?reference=${encodeURIComponent(reference)}`;
 }
 
 export function signInDestination(

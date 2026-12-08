@@ -30,11 +30,7 @@ export interface FriendlyGateway {
   requestFriend(id: number, accessHash: string, signal?: AbortSignal): Promise<void>;
   declineFriend(id: number, accessHash: string, signal?: AbortSignal): Promise<void>;
   invitation(force: boolean, signal?: AbortSignal): Promise<string>;
-  acceptInvitation(
-    userId: number,
-    token: string,
-    signal?: AbortSignal,
-  ): Promise<'Success' | 'FriendTokenExpired'>;
+  acceptInvitation(token: string, signal?: AbortSignal): Promise<'Success' | 'FriendTokenExpired'>;
   linkEmail(email: string, signal?: AbortSignal): Promise<void>;
   confirmEmail(code: string, signal?: AbortSignal): Promise<void>;
   unlinkEmail(signal?: AbortSignal): Promise<void>;

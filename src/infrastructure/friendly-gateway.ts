@@ -262,12 +262,12 @@ export function createFriendlyGateway(options: FriendlyGatewayOptions): Friendly
         }),
       ).token;
     },
-    async acceptInvitation(userId, token, signal) {
+    async acceptInvitation(token, signal) {
       return parse(
         z.object({ type: z.enum(['Success', 'FriendTokenExpired']) }),
         await request('/friends/add', {
           method: 'POST',
-          body: JSON.stringify({ userId, token }),
+          body: JSON.stringify({ token }),
           signal,
         }),
       ).type;

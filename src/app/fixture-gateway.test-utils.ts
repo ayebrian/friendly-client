@@ -196,10 +196,8 @@ export function createFixtureGateway() {
       if (force) invite = `fixture-invitation-${++nextId}`;
       return invite;
     },
-    async acceptInvitation(id, token) {
-      if (token !== invite) return 'FriendTokenExpired';
-      person(id).friendship = 'friends';
-      return 'Success';
+    async acceptInvitation(token) {
+      return token === invite ? 'Success' : 'FriendTokenExpired';
     },
     async linkEmail(email) {
       pendingEmail = email;

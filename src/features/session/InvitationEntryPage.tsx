@@ -1,7 +1,7 @@
 import { BrandLogo } from '../../shared/brand-logo';
 import { Link, useLocation } from 'react-router';
 import { ArrowRight, Users } from 'lucide-react';
-import { invitationReference, invitationUrl, parseInvitation } from '../../shared/links';
+import { invitationHash, invitationReference, parseInvitation } from '../../shared/links';
 import { Button } from '../../shared/ui/button';
 import { Alert, AlertDescription } from '../../shared/ui/alert';
 import { ErrorNotice } from '../../shared/feedback';
@@ -10,9 +10,7 @@ export function InvitationEntryPage({ notice }: { notice?: string }) {
   const location = useLocation();
   const reference = invitationReference(location);
   const invitation = reference === null ? null : parseInvitation(reference);
-  const hash = invitation
-    ? new URL(invitationUrl(window.location.origin, invitation.userId, invitation.token)).hash
-    : '';
+  const hash = invitation ? invitationHash(invitation) : '';
   const returnTo = `/invite${hash}`;
   return (
     <main className="registration-layout">
