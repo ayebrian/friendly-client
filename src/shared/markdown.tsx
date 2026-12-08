@@ -7,6 +7,7 @@ import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
 import type { Element, Root } from 'hast';
 import { ImageThumbnail, MediaContent } from './media-content';
 import { Link } from 'react-router';
+import { ArrowUpRight } from 'lucide-react';
 import type { RichEntities } from '../domain/models';
 import { rehypeRichEntities } from './rich-text';
 
@@ -90,8 +91,9 @@ const markdownComponents: Components = {
     href?.startsWith('/people/') ? (
       <Link to={href}>{children}</Link>
     ) : (
-      <a href={href} target="_blank" rel="noopener noreferrer">
+      <a href={href} target="_blank" rel="noopener noreferrer" className="link-out">
         {children}
+        <ArrowUpRight className="link-out-icon" aria-hidden="true" />
       </a>
     ),
   img: ({ src, alt }) => <MediaContent key={src} src={src} alt={alt} kind="image" />,

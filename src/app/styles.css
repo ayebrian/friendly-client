@@ -786,6 +786,27 @@ html body[data-scroll-locked] {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+/* Links leaving Friendly read as text: underline plus an arrow, no accent colour.
+   Mentions of people keep the accent, they stay inside the app. */
+.markdown a.link-out {
+  color: inherit;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  text-decoration-thickness: 1px;
+}
+.markdown a.link-out:hover {
+  text-decoration-color: currentColor;
+}
+.link-out-icon {
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  margin-left: 1px;
+  vertical-align: -0.1em;
+  color: var(--muted-foreground);
+}
+.markdown a.link-out:has(.image-trigger, .external-media, video, audio) > .link-out-icon {
+  display: none;
+}
 .markdown .image-trigger {
   display: block;
   width: auto;
@@ -986,8 +1007,13 @@ html body[data-scroll-locked] {
 }
 .avatar-editor {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-md);
+}
+.avatar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
 }
 .avatar-editor > [data-slot='field'] {
   flex: 1;
@@ -1289,10 +1315,29 @@ html body[data-scroll-locked] {
 .settings-section > p {
   margin-bottom: var(--space-md);
 }
-.settings-section [aria-label='Color theme'] {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: center;
+.theme-switch {
+  gap: 2px;
+  padding: 3px;
+  border-radius: calc(var(--radius) + 3px);
+  background: var(--segment-track);
+}
+.theme-switch > [data-slot='toggle-group-item'] {
+  height: 38px;
+  min-width: 88px;
+  padding-inline: var(--space-md);
+  border-radius: var(--radius);
+  font-size: 14px;
+  color: var(--muted-foreground);
+}
+.theme-switch > [data-slot='toggle-group-item']:hover {
+  background: transparent;
+  color: var(--foreground);
+}
+.theme-switch > [data-state='on'],
+.theme-switch > [data-state='on']:hover {
+  background: var(--segment-on);
+  color: var(--foreground);
+  box-shadow: 0 0 0 1px var(--border);
 }
 .person-card > .interests {
   margin-top: var(--space-sm);
@@ -1599,9 +1644,6 @@ html body[data-scroll-locked] {
   }
   .registration-layout {
     padding: var(--space-lg) 0 max(var(--space-xl), env(safe-area-inset-bottom));
-  }
-  .settings-section [aria-label='Color theme'] {
-    grid-template-columns: minmax(0, 1fr);
   }
   :root {
     --page-gutter: var(--space-md);

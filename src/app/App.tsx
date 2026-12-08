@@ -21,6 +21,7 @@ import {
   SquarePen,
   Users,
   Settings,
+  ArrowUpRight,
 } from 'lucide-react';
 import type { Authorization } from '../domain/models';
 import { createFriendlyGateway } from '../infrastructure/friendly-gateway';
@@ -469,7 +470,7 @@ function Shell({ logout, logoutError }: { logout: () => Promise<void>; logoutErr
             </div>
           </div>
           <a className="network-link" href="https://getfriend.ly" target="_blank" rel="noreferrer">
-            Friendly network ↗
+            Friendly network <ArrowUpRight className="link-out-icon" aria-hidden="true" />
           </a>
         </aside>
         <main className="main-column" id="main-content" tabIndex={-1}>
