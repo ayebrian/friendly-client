@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
   act,
   cleanup,
@@ -13,6 +13,7 @@ import { renderApp as render, apiPath } from './render-app.test-utils';
 import { App } from './App';
 import { Markdown, MarkdownExcerpt } from '../shared/markdown';
 import { RuntimeContext } from '../shared/runtime';
+import { Avatar } from '../shared/feedback';
 import { createFixtureGateway } from './fixture-gateway.test-utils';
 
 const NativeURL = URL;
@@ -477,6 +478,7 @@ describe('media composing and publishing', () => {
     );
     const expected = new URL('https://proxy.example.com/image');
     expected.searchParams.set('url', 'https://images.example.com/photo.png?version=1');
+    expected.searchParams.set('w', '160');
     const preview = screen.getByRole('img', { name: 'Remote' });
     expect(preview.getAttribute('src')).toBe(expected.href);
     expect(preview.getAttribute('crossorigin')).toBe('anonymous');
@@ -484,7 +486,7 @@ describe('media composing and publishing', () => {
     expect(view.container.querySelector('img')).toBeNull();
   });
 
-  it('loads external HTTPS images through the proxy automatically, keeps Friendly files local and never falls back after errors', async () => {
+  it('loads resized external images through the proxy, the original in the dialog, and never falls back after errors', async () => {
     const user = userEvent.setup();
     renderMarkup(
       <RuntimeContext
@@ -505,23 +507,30 @@ describe('media composing and publishing', () => {
 
 ![Preview](blob:${location.origin}/preview)
 
+![Local](/local.png)
+
 <video src="https://images.example.com/clip.mp4"></video>
 
 <audio src="https://images.example.com/voice.wav"></audio>`}
         />
       </RuntimeContext>,
     );
-    const expected = new URL('https://proxy.example.com/image');
-    expected.searchParams.set('url', 'https://images.example.com/photo.png?version=1');
+    const proxied = (source: string, width?: string) => {
+      const url = new URL('https://proxy.example.com/image');
+      url.searchParams.set('url', source);
+      if (width) url.searchParams.set('w', width);
+      return url.href;
+    };
+    const remoteSource = 'https://images.example.com/photo.png?version=1';
     const remote = screen.getByRole('img', { name: 'Remote' });
-    expect(remote.getAttribute('src')).toBe(expected.href);
+    expect(remote.getAttribute('src')).toBe(proxied(remoteSource, '1280'));
     expect(remote.getAttribute('crossorigin')).toBe('anonymous');
     expect(screen.queryByRole('button', { name: 'Load image' })).toBeNull();
-    expect(screen.getByRole('img', { name: 'Friendly' }).getAttribute('src')).toBe(
-      'https://gateway.test/v1/files/download/1/hash',
-    );
     expect(screen.getByRole('img', { name: 'Preview' }).getAttribute('src')).toBe(
       `blob:${location.origin}/preview`,
+    );
+    expect(screen.getByRole('img', { name: 'Local' }).getAttribute('src')).toBe(
+      `${location.origin}/local.png`,
     );
     expect(document.querySelector('audio, video')).toBeNull();
     expect(screen.getByRole('button', { name: 'Load video' })).toBeTruthy();
@@ -531,11 +540,108 @@ describe('media composing and publishing', () => {
       screen
         .getAllByRole('img', { name: 'Remote', hidden: true })
         .map((image) => image.getAttribute('src')),
-    ).toEqual([expected.href, expected.href]);
+    ).toEqual([proxied(remoteSource, '1280'), proxied(remoteSource)]);
     await user.keyboard('{Escape}');
     fireEvent.error(remote);
     expect(screen.queryByRole('img', { name: 'Remote' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Retry image' }));
-    expect(screen.getByRole('img', { name: 'Remote' }).getAttribute('src')).toBe(expected.href);
+    expect(screen.getByRole('img', { name: 'Remote' }).getAttribute('src')).toBe(
+      proxied(remoteSource, '1280'),
+    );
+  });
+
+  it('resizes Friendly files through the proxy, opens the direct original and falls back to it', async () => {
+    const user = userEvent.setup();
+    const download = 'https://gateway.test/v1/files/download/1/hash';
+    renderMarkup(
+      <RuntimeContext
+        value={{
+          gateway: createFixtureGateway().gateway,
+          mediaBaseUrl: 'https://gateway.test/v1',
+          imageProxyUrl: 'https://proxy.example.com/image',
+          userId: 1,
+          enablePush: async () => {},
+          disablePush: async () => {},
+          logout: async () => {},
+        }}
+      >
+        <Markdown text={`![Friendly](${download})`} />
+      </RuntimeContext>,
+    );
+    const resized = new URL('https://proxy.example.com/image');
+    resized.searchParams.set('url', download);
+    resized.searchParams.set('w', '1280');
+    const feed = screen.getByRole('img', { name: 'Friendly' });
+    expect(feed.getAttribute('src')).toBe(resized.href);
+    expect(feed.getAttribute('crossorigin')).toBe('anonymous');
+    await user.click(screen.getByRole('button', { name: 'Open image: Friendly' }));
+    const dialog = screen.getAllByRole('img', { name: 'Friendly', hidden: true })[1];
+    expect(dialog.getAttribute('src')).toBe(download);
+    expect(dialog.getAttribute('crossorigin')).toBeNull();
+    await user.keyboard('{Escape}');
+    fireEvent.error(feed);
+    const direct = screen.getByRole('img', { name: 'Friendly' });
+    expect(direct.getAttribute('src')).toBe(download);
+    expect(direct.getAttribute('crossorigin')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Retry image' })).toBeNull();
+    fireEvent.error(direct);
+    expect(screen.getByRole('button', { name: 'Retry image' })).toBeTruthy();
+  });
+
+  it('loads avatars as resized proxy copies sized for their box and falls back to the original', async () => {
+    const preloads: HTMLImageElement[] = [];
+    const NativeImage = window.Image;
+    // Radix preloads avatars with `new window.Image()`; jsdom never loads them.
+    window.Image = class extends NativeImage {
+      constructor() {
+        super();
+        preloads.push(this);
+      }
+    };
+    onTestFinished(() => {
+      window.Image = NativeImage;
+    });
+    const gateway = {
+      ...createFixtureGateway().gateway,
+      fileUrl: (file: { id: number; accessHash: string }) =>
+        `https://gateway.test/v1/files/download/${file.id}/${file.accessHash}`,
+    };
+    const file = { id: 7, accessHash: 'avatar-hash' };
+    const original = gateway.fileUrl(file);
+    const runtime = {
+      gateway,
+      imageProxyUrl: 'https://proxy.example.com/image',
+      userId: 1,
+      enablePush: async () => {},
+      disablePush: async () => {},
+      logout: async () => {},
+    };
+    const resized = (width: string) => {
+      const url = new URL('https://proxy.example.com/image');
+      url.searchParams.set('url', original);
+      url.searchParams.set('w', width);
+      return url.href;
+    };
+    const view = renderMarkup(
+      <RuntimeContext value={runtime}>
+        <Avatar name="Ann" file={file} />
+        <Avatar name="Bo" file={file} size={64} />
+      </RuntimeContext>,
+    );
+    expect(preloads.map((image) => [image.src, image.crossOrigin, image.referrerPolicy])).toEqual([
+      [resized('80'), 'anonymous', 'no-referrer'],
+      [resized('160'), 'anonymous', 'no-referrer'],
+    ]);
+    act(() => {
+      preloads[0].dispatchEvent(new Event('error'));
+    });
+    expect(preloads.at(-1)?.src).toBe(original);
+    expect(preloads.at(-1)?.crossOrigin).toBeNull();
+    view.rerender(
+      <RuntimeContext value={{ ...runtime, imageProxyUrl: undefined }}>
+        <Avatar name="Cy" file={{ id: 8, accessHash: 'other' }} />
+      </RuntimeContext>,
+    );
+    expect(preloads.at(-1)?.src).toBe(gateway.fileUrl({ id: 8, accessHash: 'other' }));
   });
 });

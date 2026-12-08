@@ -1,10 +1,11 @@
 import { AlertCircle } from 'lucide-react';
 import { cn } from './lib/utils';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Alert, AlertDescription } from './ui/alert';
 import { Avatar as AvatarPrimitive, AvatarFallback, AvatarImage } from './ui/avatar';
 import type { FileDescriptor } from '../domain/models';
 import { useRuntime } from './runtime';
+import { AVATAR_WIDTH, resizedImageUrl } from './image-variant';
 import { Button } from './ui/button';
 import { Skeleton } from './ui/skeleton';
 
@@ -48,11 +49,42 @@ export function Loading({ children = 'Loading…' }: { children?: ReactNode }) {
   );
 }
 
-export function Avatar({ name, file }: { name: string; file?: FileDescriptor | null }) {
+/** A resized copy through the image proxy; the direct original if the proxy fails. */
+function AvatarPhoto({ original, size }: { original: string; size: keyof typeof AVATAR_WIDTH }) {
+  const { imageProxyUrl } = useRuntime();
+  const [direct, setDirect] = useState(false);
+  const resized = direct ? null : resizedImageUrl(original, imageProxyUrl, AVATAR_WIDTH[size]);
+  return (
+    <AvatarImage
+      key={resized ? 'resized' : 'direct'}
+      src={resized?.href ?? original}
+      alt=""
+      width={80}
+      height={80}
+      crossOrigin={resized ? 'anonymous' : undefined}
+      referrerPolicy={resized ? 'no-referrer' : undefined}
+      onLoadingStatusChange={(status) => {
+        if (status === 'error' && resized) setDirect(true);
+      }}
+    />
+  );
+}
+
+export function Avatar({
+  name,
+  file,
+  size = 40,
+}: {
+  name: string;
+  file?: FileDescriptor | null;
+  /** Rendered size in CSS pixels, to pick the resized copy. */
+  size?: keyof typeof AVATAR_WIDTH;
+}) {
   const { gateway } = useRuntime();
+  const original = file && gateway.fileUrl(file);
   return (
     <AvatarPrimitive className="avatar" aria-hidden="true">
-      {file && <AvatarImage src={gateway.fileUrl(file)} alt="" width={80} height={80} />}
+      {original && <AvatarPhoto key={original} original={original} size={size} />}
       <AvatarFallback className="text-sm font-medium">
         {name.trim().slice(0, 1).toLocaleUpperCase('en') || '?'}
       </AvatarFallback>

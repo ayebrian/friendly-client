@@ -22,6 +22,8 @@
       "simple": { "limit": 300, "period": 60 },
     },
   ],
+  // Resizes feed variants (?w=). Billed as unique transformations: 5,000/month on Images Free.
+  "images": { "binding": "IMAGES" },
   "observability": {
     "enabled": true,
     "logs": { "enabled": true, "invocation_logs": false, "head_sampling_rate": 1 },
@@ -38,6 +40,7 @@
           "simple": { "limit": 300, "period": 60 },
         },
       ],
+      "images": { "binding": "IMAGES" },
     },
   },
 }
