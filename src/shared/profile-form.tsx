@@ -7,7 +7,7 @@ import type { Person, ProfileInput } from '../domain/models';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Textarea } from './ui/textarea';
-import { Field, FieldLabel, FieldDescription, FieldError } from './ui/field';
+import { Field, FieldLabel, FieldError } from './ui/field';
 import { ErrorNotice } from './feedback';
 import { errorMessage } from './errors';
 import { safeExternalLink } from './links';
@@ -97,7 +97,6 @@ export function ProfileForm({
         className="editor-form"
         noValidate
         onSubmit={form.handleSubmit(async (values) => {
-          if (fileError) return;
           setError('');
           const signal = controller.current.signal;
           try {
@@ -131,25 +130,28 @@ export function ProfileForm({
               <span aria-hidden="true">{person?.nickname[0] ?? '+'}</span>
             )}
           </div>
-          <Field>
+          <Field data-invalid={!!fileError}>
             <FieldLabel htmlFor={`${prefix}-avatar`}>Photo</FieldLabel>
-            <Input
+            {/* The native picker stays for labels and tests; the buttons below operate it. */}
+            <input
               ref={avatarInput}
               id={`${prefix}-avatar`}
+              className="sr-only"
+              tabIndex={-1}
               type="file"
               accept="image/jpeg,image/png,image/webp,image/gif"
               disabled={pending}
               aria-invalid={!!fileError}
-              aria-describedby={`${prefix}-avatar-help`}
+              aria-describedby={fileError ? `${prefix}-avatar-error` : undefined}
               onChange={(event) => {
                 const selected = event.target.files?.[0];
+                event.target.value = '';
                 if (!selected) return;
                 if (
                   !['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(selected.type) ||
                   selected.size > 5_000_000
                 ) {
                   setFileError('Choose a JPG, PNG, WebP, or GIF up to 5 MB.');
-                  event.target.value = '';
                   return;
                 }
                 setFileError('');
@@ -157,39 +159,31 @@ export function ProfileForm({
                 setRemoveAvatar(false);
               }}
             />
-            <FieldDescription id={`${prefix}-avatar-help`}>
-              {fileError || 'JPG, PNG, WebP, or GIF, up to 5 MB.'}
-            </FieldDescription>
-            {fileError && (
+            <div className="avatar-actions">
               <Button
                 type="button"
-                variant="link"
+                variant="outline"
                 disabled={pending}
-                onClick={() => {
-                  setFileError('');
-                  setFile(null);
-                  setRemoveAvatar(false);
-                  if (avatarInput.current) avatarInput.current.value = '';
-                }}
+                onClick={() => avatarInput.current?.click()}
               >
-                Clear file selection
+                {avatarUrl ? 'Change photo' : 'Upload photo'}
               </Button>
-            )}
-            {(file || (person?.avatar && !removeAvatar)) && (
-              <Button
-                type="button"
-                variant="link"
-                disabled={pending}
-                onClick={() => {
-                  setFile(null);
-                  setRemoveAvatar(true);
-                  setFileError('');
-                  if (avatarInput.current) avatarInput.current.value = '';
-                }}
-              >
-                Remove photo
-              </Button>
-            )}
+              {avatarUrl && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={pending}
+                  onClick={() => {
+                    setFile(null);
+                    setRemoveAvatar(true);
+                    setFileError('');
+                  }}
+                >
+                  Remove
+                </Button>
+              )}
+            </div>
+            {fileError && <FieldError id={`${prefix}-avatar-error`}>{fileError}</FieldError>}
           </Field>
         </div>
         {(['nickname', 'description', 'interests', 'socialLink'] as const).map((name) => {
@@ -244,7 +238,7 @@ export function ProfileForm({
           >
             Cancel
           </Button>
-          <Button type="submit" disabled={pending || !!fileError}>
+          <Button type="submit" disabled={pending}>
             {pending ? 'Saving…' : submitLabel}
           </Button>
         </div>

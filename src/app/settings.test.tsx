@@ -60,3 +60,38 @@ it.each(['1234-5678', '1234 5678'])(
     expect(confirmations).toEqual([{ code: 12345678 }, { code: 12345678 }]);
   },
 );
+
+it('switches the colour theme with one selected option at a time', async () => {
+  localStorage.setItem('friendly.session.v2', JSON.stringify({ id: 1, accessHash: 'test-hash' }));
+  history.replaceState(null, '', '/settings');
+  vi.stubGlobal(
+    'fetch',
+    vi.fn<typeof fetch>(async (url) => {
+      const path = apiPath(url);
+      if (path === '/activity/list') return Response.json({ data: [], nextId: null });
+      if (path === '/users/details2')
+        return Response.json({
+          user: { id: 1, accessHash: 'test-hash', nickname: 'Test user', interests: [] },
+        });
+      throw new Error(`Unexpected endpoint: ${path}`);
+    }),
+  );
+  const user = userEvent.setup();
+  renderApp(<App />);
+  await screen.findByRole('radiogroup', { name: 'Color theme' });
+  const checked = () =>
+    screen
+      .getAllByRole('radio')
+      .filter((radio) => radio.getAttribute('aria-checked') === 'true')
+      .map((radio) => radio.textContent);
+  expect(checked()).toEqual(['System']);
+  await user.click(screen.getByRole('radio', { name: 'Dark' }));
+  expect(checked()).toEqual(['Dark']);
+  expect(document.documentElement.classList.contains('dark')).toBe(true);
+  // Clicking the selected option keeps it selected instead of leaving no theme.
+  await user.click(screen.getByRole('radio', { name: 'Dark' }));
+  expect(checked()).toEqual(['Dark']);
+  await user.click(screen.getByRole('radio', { name: 'Light' }));
+  expect(checked()).toEqual(['Light']);
+  expect(document.documentElement.classList.contains('dark')).toBe(false);
+});

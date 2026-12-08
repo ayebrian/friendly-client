@@ -9,6 +9,7 @@ import { useRuntime } from '../../shared/runtime';
 import { useOperation } from '../../shared/use-operation';
 import { usePreferences } from '../../shared/preferences';
 import { Button } from '../../shared/ui/button';
+import { ToggleGroup, ToggleGroupItem } from '../../shared/ui/toggle-group';
 import { Input } from '../../shared/ui/input';
 import { EmailCodeInput } from '../../shared/email-code-input';
 import { Field, FieldLabel, FieldError } from '../../shared/ui/field';
@@ -172,18 +173,21 @@ export function SettingsPage() {
       </section>
       <section className="settings-section">
         <h2>Appearance</h2>
-        <div className="inline-actions" role="group" aria-label="Color theme">
+        <ToggleGroup
+          type="single"
+          className="theme-switch"
+          aria-label="Color theme"
+          value={theme}
+          onValueChange={(value) => {
+            if (value) setTheme(value as typeof theme);
+          }}
+        >
           {(['system', 'light', 'dark'] as const).map((value) => (
-            <Button
-              key={value}
-              variant={theme === value ? 'secondary' : 'outline'}
-              aria-pressed={theme === value}
-              onClick={() => setTheme(value)}
-            >
+            <ToggleGroupItem key={value} value={value}>
               {{ system: 'System', light: 'Light', dark: 'Dark' }[value]}
-            </Button>
+            </ToggleGroupItem>
           ))}
-        </div>
+        </ToggleGroup>
       </section>
       <section className="settings-section">
         <h2>Browser notifications</h2>

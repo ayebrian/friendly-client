@@ -250,7 +250,7 @@ describe('feed, drafts and form recovery', () => {
     expect(nextInput.textContent).toBe('');
   });
 
-  it('can clear an invalid avatar selection and still save the profile', async () => {
+  it('keeps the current photo after an invalid file and still saves the profile', async () => {
     const user = userEvent.setup({ applyAccept: false });
     renderFixtureApp(<App />);
     await user.click(screen.getByRole('link', { name: 'My profile' }));
@@ -260,10 +260,8 @@ describe('feed, drafts and form recovery', () => {
       new File(['invalid'], 'wrong.txt', { type: 'text/plain' }),
     );
     await screen.findByText('Choose a JPG, PNG, WebP, or GIF up to 5 MB.');
-    expect(
-      (screen.getByRole('button', { name: 'Save profile' }) as HTMLButtonElement).disabled,
-    ).toBe(true);
-    await user.click(screen.getByRole('button', { name: 'Clear file selection' }));
+    expect(screen.getByLabelText('Photo').getAttribute('aria-invalid')).toBe('true');
+    // The rejected file is never kept, so saving goes ahead with the other changes.
     expect(
       (screen.getByRole('button', { name: 'Save profile' }) as HTMLButtonElement).disabled,
     ).toBe(false);
@@ -271,6 +269,23 @@ describe('feed, drafts and form recovery', () => {
     await user.type(screen.getByLabelText('Name'), 'Updated name');
     await user.click(screen.getByRole('button', { name: 'Save profile' }));
     await screen.findByRole('heading', { name: 'Updated name' });
+  });
+
+  it('opens the photo picker from the button and removes a chosen photo', async () => {
+    const user = userEvent.setup();
+    renderFixtureApp(<App />);
+    await user.click(screen.getByRole('link', { name: 'My profile' }));
+    await user.click(await screen.findByRole('link', { name: 'Edit' }));
+    const picker = (await screen.findByLabelText('Photo')) as HTMLInputElement;
+    const click = vi.spyOn(picker, 'click');
+    await user.click(screen.getByRole('button', { name: /^(Upload|Change) photo$/ }));
+    expect(click).toHaveBeenCalledOnce();
+    await user.upload(picker, new File(['png'], 'me.png', { type: 'image/png' }));
+    expect(await screen.findByRole('img', { name: 'Your avatar' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(screen.queryByRole('img', { name: 'Your avatar' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
+    screen.getByRole('button', { name: 'Upload photo' });
   });
 
   it('selects the invitation for manual copying when the clipboard rejects the request', async () => {
