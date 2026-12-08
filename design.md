@@ -89,27 +89,30 @@ CLI reference: https://ui.shadcn.com/docs/cli#apply
 
 ## Public entry
 
-Reference: an independent community publication, with an editorial manifesto and a clear diagram.
-Mood: personal, calm, candid.
-Palette: the existing paper/ink neutrals and sky accent, with lightly tinted diagram surfaces.
-Typography: the user's Inter throughout, using 700-weight display and lighter reading copy;
+Reference: a plain project page: what it is, how it works, why it exists, where the code is.
+Mood: plain, candid, compact.
+Palette: the existing paper/ink neutrals and sky accent on the page background, no tinted panels.
+Typography: the user's Inter throughout, using 700-weight display and 300-weight for the quote;
 this explicit preference takes precedence over adding a second family.
 Signature: an interactive, labelled social graph explaining friends and friends of friends.
 
-The landing explains why Friendly exists before listing how to join. Its content is based on
-Aλex Meta's March–September 2026 updates supplied by the user and the public project idea:
+Copy states facts, not slogans: no taglines, triads, eyebrows, "read on" prompts or hint lines
+under controls. The headline says what Friendly is; the lead names the one difference (no
+recommendation feed) and the three actions. Content is based on Aλex Meta's March–September
+2026 updates supplied by the user and the public project idea:
 https://github.com/friendly-social/knowledge/blob/main/IDEA.md.
-The core is strengthening existing local networks, mutual connections, and a social graph
-instead of recommendations. The creator's Telegram experience is a motivation, not a promise
-that Friendly is immune to bans. Historical user counts, unfinished chat features and dated
-release promises do not become current marketing claims.
+The creator's Telegram experience is a motivation, not a promise that Friendly is immune to
+bans. Historical user counts, unfinished chat features and dated release promises do not become
+current marketing claims.
 
-A wide, asymmetric hero leads into the project's purpose, a brief attributed founder note,
-and practical steps for connecting, posting and meeting friends of friends. The graphic is
+The page has one primary action (Create a profile); Sign in sits in the header. Below the
+hero, three ruled sections share one two-column grid: How it works (a definition list),
+Why it exists (the founder story and attributed quote) and Open source (links). The page is
+full-bleed on the page background, with the content column centred at 1128px. The graphic is
 an explanation, not a preview of fabricated accounts. Diagram controls use shared shadcn
-buttons; account links use the existing working routes. All media is local SVG and bundled
-fonts. Layout, light/dark themes, keyboard controls and reduced motion are checked in-browser
-at 1440px and 360px.
+buttons; account links use the existing working routes. Text is at least 14px. All media is
+local SVG and bundled fonts. Layout, light/dark themes and keyboard controls are checked
+in-browser at 1440px and 360px.
 
 The supplied Friendly.svg is the project wordmark. Its original path geometry is kept in
 `src/shared/brand-logo.tsx`; currentColor follows the theme. All home links use the same

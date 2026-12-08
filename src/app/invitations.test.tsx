@@ -55,7 +55,9 @@ describe('public entry and real invitations', () => {
     const fetcher = backend();
     const user = userEvent.setup();
     render(<App />);
-    expect(screen.getByRole('heading', { name: 'A little closer to your people.' })).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: 'A social network of people you know.' }),
+    ).toBeTruthy();
     expect(screen.queryByText(/demo/i)).toBeNull();
     expect(fetcher).not.toHaveBeenCalled();
     await user.click(screen.getByRole('link', { name: 'Sign in' }));
