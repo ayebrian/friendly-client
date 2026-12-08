@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'react-router';
@@ -93,17 +93,21 @@ function useActivityController() {
   }, [location.pathname]);
 
   const readLock = useRef(false);
-  async function read(ids: number[]) {
-    if (readLock.current || !ids.length) return;
-    readLock.current = true;
-    try {
-      await mutation.mutateAsync(ids);
-    } catch {
-      /* Mutation callbacks show the error and restore affected entries. */
-    } finally {
-      readLock.current = false;
-    }
-  }
+  const { mutateAsync } = mutation;
+  const read = useCallback(
+    async (ids: number[]) => {
+      if (readLock.current || !ids.length) return;
+      readLock.current = true;
+      try {
+        await mutateAsync(ids);
+      } catch {
+        /* Mutation callbacks show the error and restore affected entries. */
+      } finally {
+        readLock.current = false;
+      }
+    },
+    [mutateAsync],
+  );
 
   return {
     query,

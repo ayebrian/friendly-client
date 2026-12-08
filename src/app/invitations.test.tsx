@@ -6,6 +6,8 @@ import { renderApp as render, apiPath } from './render-app.test-utils';
 import { App } from './App';
 import { invitationUrl } from '../shared/links';
 
+const invitedHash = `#?reference=${encodeURIComponent('add/2/test-invitation')}`;
+
 const auth = { id: 1, accessHash: 'test-account-hash' };
 const reference = 'add/2/test-invitation';
 const invitedPath = `/invite#?reference=${encodeURIComponent(reference)}`;
@@ -55,7 +57,9 @@ describe('public entry and real invitations', () => {
     const fetcher = backend();
     const user = userEvent.setup();
     render(<App />);
-    expect(screen.getByRole('heading', { name: 'A little closer to your people.' })).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: 'A social network of people you know.' }),
+    ).toBeTruthy();
     expect(screen.queryByText(/demo/i)).toBeNull();
     expect(fetcher).not.toHaveBeenCalled();
     await user.click(screen.getByRole('link', { name: 'Sign in' }));
@@ -75,9 +79,7 @@ describe('public entry and real invitations', () => {
       const user = userEvent.setup();
       const view = render(<App />);
       await user.click(screen.getByRole('link', { name: 'Sign in' }));
-      expect(location.hash).toBe(
-        new URL(invitationUrl(location.origin, 2, 'test-invitation')).hash,
-      );
+      expect(location.hash).toBe(invitedHash);
       view.unmount();
       render(<App />);
       await signIn(user);
@@ -88,7 +90,7 @@ describe('public entry and real invitations', () => {
       await screen.findByText('All set. You are now friends.');
       const request = adds(fetcher)[0][1]!;
       expect(request.method).toBe('POST');
-      expect(JSON.parse(String(request.body))).toEqual({ userId: 2, token: 'test-invitation' });
+      expect(JSON.parse(String(request.body))).toEqual({ token: 'test-invitation' });
       expect(new Headers(request.headers).get('X-User-Id')).toBe(String(auth.id));
       expect(new Headers(request.headers).get('X-Token')).toBeNull();
       expect(adds(fetcher)).toHaveLength(1);
@@ -117,7 +119,7 @@ describe('public entry and real invitations', () => {
     expect(JSON.parse(localStorage.getItem('friendly.session.v2')!)).toEqual(auth);
   });
 
-  it('generates and replaces real invitations pointing back to this client', async () => {
+  it('generates and replaces real invitations in the link format of all Friendly apps', async () => {
     localStorage.setItem('friendly.session.v2', JSON.stringify(auth));
     history.replaceState(null, '', '/invite');
     const fetcher = backend();
@@ -125,13 +127,11 @@ describe('public entry and real invitations', () => {
     render(<App />);
     await user.click(await screen.findByRole('button', { name: 'Create invitation' }));
     const input = (await screen.findByLabelText('Your link')) as HTMLInputElement;
-    expect(input.value).toBe(invitationUrl(location.origin, 1, 'test-generated-invitation'));
+    expect(input.value).toBe(invitationUrl('test-generated-invitation'));
     expect(screen.getByTitle('Friendly invitation')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Refresh invitation' }));
     await user.click(await screen.findByRole('button', { name: 'Create new' }));
-    await waitFor(() =>
-      expect(input.value).toBe(invitationUrl(location.origin, 1, 'test-replacement-invitation')),
-    );
+    await waitFor(() => expect(input.value).toBe(invitationUrl('test-replacement-invitation')));
     expect(
       fetcher.mock.calls.some(
         ([url, options]) =>
@@ -226,7 +226,7 @@ describe('public entry and real invitations', () => {
     expect(location.pathname + location.hash).toBe(invitedPath);
     expect(screen.queryByRole('navigation')).toBeNull();
     await user.click(screen.getByRole('link', { name: 'Sign in' }));
-    expect(location.hash).toBe(new URL(invitationUrl(location.origin, 2, 'test-invitation')).hash);
+    expect(location.hash).toBe(invitedHash);
   });
 
   it('retries invitation generation and keeps the existing link after a failed replacement', async () => {
@@ -280,7 +280,6 @@ describe('public entry and real invitations', () => {
     await user.click(screen.getByRole('button', { name: 'Accept invitation' }));
     await screen.findByText('All set. You are now friends.');
     expect(JSON.parse(String(adds(fetcher).at(-1)![1]!.body))).toEqual({
-      userId: 3,
       token: 'test-next-invitation',
     });
   });

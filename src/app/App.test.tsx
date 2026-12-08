@@ -336,7 +336,7 @@ describe('session and notification integration', () => {
     expect(href('Open reply')).toBe('/post/110/reply-hash');
     await waitFor(() => expect(document.title).toBe('(3) Friendly'));
   });
-  it('renders a Rich Text mention and opens its post while marking the notification read', async () => {
+  it('renders a Rich Text mention, reads it on opening the page and opens its post', async () => {
     localStorage.setItem('friendly.session.v2', JSON.stringify(auth));
     history.replaceState(null, '', '/activity');
     let isRead = false;
@@ -367,12 +367,16 @@ describe('session and notification integration', () => {
     expect(screen.getByRole('link', { name: 'Vera' }).getAttribute('href')).toBe(
       '/people/2/vera-hash',
     );
-    expect(document.title).toBe('(1) Friendly');
+    // Opening the page reads the notification; it stays marked as new for this visit.
+    await waitFor(() => expect(isRead).toBe(true));
+    await waitFor(() => expect(document.title).toBe('Friendly'));
+    expect(screen.getByText('New')).toBeTruthy();
     await user.click(screen.getByRole('link', { name: 'Open post' }));
     await screen.findByRole('heading', { name: 'Thread' });
     expect(await screen.findByRole('link', { name: '@Alex' })).toBeTruthy();
-    await waitFor(() => expect(isRead).toBe(true));
-    await waitFor(() => expect(document.title).toBe('Friendly'));
+    expect(fetcher.mock.calls.filter(([url]) => apiPath(url) === '/activity/read/2')).toHaveLength(
+      1,
+    );
   });
   it('refreshes notifications after accepting a friend request from one', async () => {
     const anna = {
@@ -465,10 +469,22 @@ describe('session and notification integration', () => {
       </StrictMode>,
     );
     await screen.findByText('Тестовый ответ');
-    await user.click(screen.getByRole('button', { name: 'Mark as read' }));
     await screen.findByRole('alert');
     await waitFor(() => expect(document.title).toBe('(1) Friendly'));
     expect(screen.getByText('New')).toBeTruthy();
+    // A failed read is not retried in a loop; the refresh button tries again.
+    await waitFor(() =>
+      expect(
+        fetcher.mock.calls.some(
+          ([url]) => String(url).endsWith('/activity/list') && fetcher.mock.calls.length > 2,
+        ),
+      ).toBe(true),
+    );
+    const reads = () =>
+      fetcher.mock.calls.filter(([url]) => String(url).includes('/activity/read/'));
+    expect(reads()).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Refresh notifications' }));
+    await waitFor(() => expect(reads()).toHaveLength(2));
   });
 
   it('expires session and removes account cache on authenticated 401', async () => {
@@ -617,25 +633,20 @@ describe('forms and keyboard navigation', () => {
     expect((screen.getByLabelText('Email code') as HTMLInputElement).readOnly).toBe(false);
   });
 
-  it('changes the unread filter with arrow keys and presents an empty state', async () => {
+  it('reads every notification on opening the page and keeps them marked as new until leaving', async () => {
     const user = userEvent.setup();
     renderFixtureApp(<App />);
     await screen.findAllByText('Marina');
-    await user.click(screen.getByRole('button', { name: 'Mark all as read' }));
     await waitFor(() => expect(document.title).toBe('Friendly'));
-    const all = screen.getByRole('tab', { name: 'All' });
-    all.focus();
-    await user.keyboard('{ArrowRight}');
-    await waitFor(() =>
-      expect(screen.getByRole('tab', { name: 'Unread' }).getAttribute('aria-selected')).toBe(
-        'true',
-      ),
-    );
-    await screen.findByRole('heading', { name: 'You are all caught up' });
-    const panel = screen.getByRole('tabpanel');
-    expect(document.getElementById(panel.getAttribute('aria-labelledby')!)?.textContent).toBe(
-      'Unread',
-    );
+    const marked = screen.getAllByText('New').length;
+    expect(marked).toBeGreaterThan(0);
+    expect(screen.queryByRole('tab')).toBeNull();
+    expect(screen.queryByRole('button', { name: /mark/i })).toBeNull();
+    await user.click(screen.getAllByRole('link', { name: 'Home' })[0]);
+    await screen.findByRole('heading', { name: 'Home' });
+    await user.click(screen.getAllByRole('link', { name: /Notifications|Activity/ })[0]);
+    await screen.findByRole('heading', { name: 'Notifications' });
+    expect(screen.queryByText('New')).toBeNull();
   });
 
   it('closes account menu with Escape and returns keyboard focus', async () => {

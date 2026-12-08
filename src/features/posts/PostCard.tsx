@@ -134,6 +134,7 @@ export function PostCard({
             {!!participants.length && (
               <span
                 className="reply-participants"
+                role="img"
                 title={`${participants.map((p) => p.nickname).join(', ')} in this thread`}
                 aria-label={`${participants.map((p) => p.nickname).join(', ')} replied`}
               >

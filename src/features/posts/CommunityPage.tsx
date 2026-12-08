@@ -1,8 +1,8 @@
 import { PageHeader } from '../../shared/page-header';
-import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRuntime } from '../../shared/runtime';
 import { Button } from '../../shared/ui/button';
-import { ErrorNotice, EmptyState } from '../../shared/feedback';
+import { Avatar, ErrorNotice, EmptyState } from '../../shared/feedback';
 import { errorMessage } from '../../shared/errors';
 import { PostCard } from './PostCard';
 import { PostComposer } from './PostComposer';
@@ -13,6 +13,11 @@ import { Loader2, UserRound } from 'lucide-react';
 export function CommunityPage() {
   const { gateway } = useRuntime();
   const client = useQueryClient();
+  // The same cached profile as the Profile page; a missing photo falls back to the initial.
+  const profile = useQuery({
+    queryKey: ['profile'],
+    queryFn: ({ signal }) => gateway.profile(signal),
+  });
   const publish = useOperation((text: string, signal) => gateway.publish(text, undefined, signal));
   const query = useInfiniteQuery({
     queryKey: ['posts'],
@@ -41,9 +46,13 @@ export function CommunityPage() {
         </div>
       </PageHeader>
       <div className="feed-composer">
-        <div className="composer-avatar" aria-hidden="true">
-          <UserRound />
-        </div>
+        {profile.data ? (
+          <Avatar name={profile.data.nickname} file={profile.data.avatar} />
+        ) : (
+          <div className="composer-avatar" aria-hidden="true">
+            <UserRound />
+          </div>
+        )}
         <PostComposer
           compact
           label="What is happening?"

@@ -76,6 +76,7 @@ export function MediaContent({
   const [approved, setApproved] = useState(false);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [loaded, setLoaded] = useState(false);
   const source = src && mediaSource(src, runtime?.mediaBaseUrl);
   if (!source) return null;
   const proxied = kind === 'image' ? imageRequest(source, runtime?.imageProxyUrl) : null;
@@ -113,6 +114,9 @@ export function MediaContent({
         <Button
           variant="ghost"
           className="image-trigger"
+          // The API gives no image size: a placeholder keeps the trigger tappable and the
+          // layout steadier until the lazy image arrives.
+          data-loaded={loaded || undefined}
           aria-label={`Open image: ${alt || 'photo'}`}
         >
           <img
@@ -122,6 +126,7 @@ export function MediaContent({
             loading="lazy"
             referrerPolicy="no-referrer"
             crossOrigin={proxied ? 'anonymous' : undefined}
+            onLoad={() => setLoaded(true)}
             onError={onError}
           />
         </Button>

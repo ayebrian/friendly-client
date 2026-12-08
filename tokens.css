@@ -40,7 +40,13 @@
   --color-rule: var(--border);
   --color-input: var(--input);
   --color-soft: var(--muted);
-  --color-unread: color-mix(in oklch, var(--card), var(--primary) 5%);
+  --color-unread: color-mix(in srgb, var(--card), var(--primary) 5%);
+  /* Notification kinds: replies in the primary blue, mentions lighter, friendship teal. */
+  --event-reply: var(--primary);
+  --event-mention: oklch(0.62 0.13 225);
+  --event-friend: oklch(0.56 0.1 185);
+  --event-other: var(--muted-foreground);
+  --event-ink: oklch(0.985 0 0);
   --color-accent: var(--primary);
   --color-accent-ink: var(--primary-foreground);
   --color-link: var(--primary);
@@ -112,4 +118,8 @@
   --sidebar-ring: oklch(0.552 0.016 285.938);
   --color-canvas: var(--background);
   --color-link: var(--sidebar-primary);
+  --event-reply: oklch(0.55 0.13 240);
+  --event-mention: oklch(0.66 0.12 225);
+  --event-friend: oklch(0.6 0.09 185);
+  --event-other: oklch(0.45 0.015 286);
 }

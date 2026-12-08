@@ -41,17 +41,20 @@ export function InvitePage() {
     enabled: showInvite,
     staleTime: 0,
   });
+  // Token links carry no user ID: the last token this page showed identifies one's own link.
+  const ownToken = useRef<string | undefined>(undefined);
+  ownToken.current = query.data ?? ownToken.current;
   const regenerate = useOperation((_value: void, signal) => gateway.invitation(true, signal));
   const accept = useOperation(async (link: string, signal) => {
     const invitation = parseInvitation(link)!;
-    if (invitation.userId === userId)
+    if (invitation.userId === userId || invitation.token === ownToken.current)
       throw new Error('This is your own invitation. Send it to a friend.');
-    const result = await gateway.acceptInvitation(invitation.userId, invitation.token, signal);
+    const result = await gateway.acceptInvitation(invitation.token, signal);
     if (result === 'FriendTokenExpired')
       throw new Error('This invitation has expired. Ask your friend for a new link.');
   });
   const pending = accept.isPending || form.formState.isSubmitting;
-  const url = query.data ? invitationUrl(window.location.origin, userId, query.data) : '';
+  const url = query.data ? invitationUrl(query.data) : '';
   return (
     <section className="page-content">
       <PageHeader>
@@ -163,7 +166,7 @@ export function InvitePage() {
               id="invite-link"
               autoComplete="off"
               disabled={pending}
-              placeholder={`${window.location.origin}/invite#?reference=…`}
+              placeholder="https://invite.getfriend.ly/…"
               aria-invalid={!!form.formState.errors.link}
               aria-describedby="invite-error"
               {...form.register('link', {
