@@ -1,6 +1,17 @@
 import { PageHeader } from '../../shared/page-header';
 import { Link, useSearchParams } from 'react-router';
-import { ArrowUpRight, Check, RefreshCw } from 'lucide-react';
+import {
+  ArrowUpRight,
+  AtSign,
+  Bell,
+  Check,
+  MessageCircle,
+  MessagesSquare,
+  RefreshCw,
+  UserCheck,
+  UserPlus,
+  type LucideIcon,
+} from 'lucide-react';
 import { Avatar, EmptyState, ErrorNotice, Loading } from '../../shared/feedback';
 import { Button } from '../../shared/ui/button';
 import { Badge } from '../../shared/ui/badge';
@@ -29,6 +40,9 @@ interface EventView {
   action: string;
   text?: string;
   link?: { to: string; label: string };
+  /** Small sign on the avatar that tells the kind of event at a glance. */
+  icon: LucideIcon;
+  tone: 'reply' | 'mention' | 'friend' | 'other';
 }
 
 function eventView(item: ActivityEvent): EventView {
@@ -39,6 +53,8 @@ function eventView(item: ActivityEvent): EventView {
         action: 'replied to your post',
         text: richTextExcerpt(item.post.text, item.post.entities),
         link: { to: postPath(item.post), label: 'Open reply' },
+        icon: MessageCircle,
+        tone: 'reply',
       };
     case 'indirectReplies':
       return {
@@ -47,6 +63,8 @@ function eventView(item: ActivityEvent): EventView {
         action: 'in a thread by',
         text: richTextExcerpt(item.post.text, item.post.entities),
         link: { to: postPath(item.commonDenominator), label: 'Open replies' },
+        icon: MessagesSquare,
+        tone: 'reply',
       };
     case 'mention':
       return {
@@ -54,6 +72,8 @@ function eventView(item: ActivityEvent): EventView {
         action: 'mentioned you in a post',
         text: richTextExcerpt(item.post.text, item.post.entities),
         link: { to: postPath(item.post), label: 'Open post' },
+        icon: AtSign,
+        tone: 'mention',
       };
     case 'friendRequest':
       return {
@@ -66,9 +86,16 @@ function eventView(item: ActivityEvent): EventView {
               label: item.from.friendship === 'incomingRequest' ? 'Respond' : 'Open profile',
             }
           : undefined,
+        icon: item.isMutual ? UserCheck : UserPlus,
+        tone: 'friend',
       };
     case 'unknown':
-      return { action: 'new activity', text: 'This activity is not supported by the app yet.' };
+      return {
+        action: 'new activity',
+        text: 'This activity is not supported by the app yet.',
+        icon: Bell,
+        tone: 'other',
+      };
   }
 }
 
@@ -171,7 +198,12 @@ export function ActivityPage() {
                 const view = eventView(item);
                 return (
                   <li key={item.id} className={`activity-row ${item.isRead ? '' : 'unread'}`}>
-                    <Avatar name={view.actor?.nickname || 'Friendly'} file={view.actor?.avatar} />
+                    <span className="event-avatar">
+                      <Avatar name={view.actor?.nickname || 'Friendly'} file={view.actor?.avatar} />
+                      <span className="event-kind" data-tone={view.tone} aria-hidden="true">
+                        <view.icon />
+                      </span>
+                    </span>
                     <div className="event-body">
                       <div className="event-title">
                         {view.lead && <strong>{view.lead}</strong>}

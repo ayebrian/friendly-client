@@ -275,7 +275,40 @@ h3 {
   gap: var(--space-sm);
 }
 .activity-row.unread {
-  background: var(--color-unread);
+  --row-surface: var(--color-unread);
+  background: var(--row-surface);
+}
+.event-avatar {
+  position: relative;
+  flex-shrink: 0;
+  align-self: flex-start;
+}
+.event-kind {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: var(--event-ink);
+  background: var(--event-reply);
+  box-shadow: 0 0 0 2px var(--row-surface, var(--card));
+}
+.event-kind[data-tone='mention'] {
+  background: var(--event-mention);
+}
+.event-kind[data-tone='friend'] {
+  background: var(--event-friend);
+}
+.event-kind[data-tone='other'] {
+  background: var(--event-other);
+}
+.event-kind > svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2.25;
 }
 .avatar {
   flex-shrink: 0;
