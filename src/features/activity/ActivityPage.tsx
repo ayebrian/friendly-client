@@ -21,6 +21,7 @@ import { errorMessage } from '../../shared/errors';
 import { useActivity } from './ActivityProvider';
 import { personPath, postPath } from '../../shared/links';
 import { PersonLink } from '../../shared/people';
+import { PrivatePostIndicator } from '../../shared/private-post-indicator';
 import type { ActivityEvent, Person } from '../../domain/models';
 import { richTextExcerpt } from '../../shared/rich-text';
 
@@ -37,6 +38,7 @@ interface EventView {
   actor?: Person;
   action: string;
   text?: string;
+  isPrivate?: boolean;
   link?: { to: string; label: string };
   /** Small sign on the avatar that tells the kind of event at a glance. */
   icon: LucideIcon;
@@ -49,6 +51,7 @@ function eventView(item: ActivityEvent): EventView {
       return {
         actor: item.post.owner,
         action: 'replied to your post',
+        isPrivate: item.post.isPrivate,
         text: richTextExcerpt(item.post.text, item.post.entities),
         link: { to: postPath(item.post), label: 'Open reply' },
         icon: MessageCircle,
@@ -59,6 +62,7 @@ function eventView(item: ActivityEvent): EventView {
         lead: 'New replies',
         actor: item.post.owner,
         action: 'in a thread by',
+        isPrivate: item.post.isPrivate || item.commonDenominator.isPrivate,
         text: richTextExcerpt(item.post.text, item.post.entities),
         link: { to: postPath(item.commonDenominator), label: 'Open replies' },
         icon: MessagesSquare,
@@ -68,6 +72,7 @@ function eventView(item: ActivityEvent): EventView {
       return {
         actor: item.post.owner,
         action: 'mentioned you in a post',
+        isPrivate: item.post.isPrivate,
         text: richTextExcerpt(item.post.text, item.post.entities),
         link: { to: postPath(item.post), label: 'Open post' },
         icon: AtSign,
@@ -179,6 +184,7 @@ export function ActivityPage() {
                   </div>
                   {view.text !== undefined && <p className="event-text">{view.text}</p>}
                   <div className="event-meta">
+                    {view.isPrivate && <PrivatePostIndicator />}
                     <time dateTime={item.instant}>
                       {dateFormatter.format(new Date(item.instant))}
                     </time>
