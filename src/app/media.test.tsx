@@ -483,10 +483,15 @@ describe('media composing and publishing', () => {
     expect(preview.getAttribute('src')).toBe(expected.href);
     expect(preview.getAttribute('crossorigin')).toBe('anonymous');
     fireEvent.error(preview);
+    expected.searchParams.delete('w');
+    const original = screen.getByRole('img', { name: 'Remote' });
+    expect(original.getAttribute('src')).toBe(expected.href);
+    expect(original.getAttribute('crossorigin')).toBe('anonymous');
+    fireEvent.error(original);
     expect(view.container.querySelector('img')).toBeNull();
   });
 
-  it('loads resized external images through the proxy, the original in the dialog, and never falls back after errors', async () => {
+  it('loads resized external images through the proxy and keeps the original behind the proxy on errors', async () => {
     const user = userEvent.setup();
     renderMarkup(
       <RuntimeContext
@@ -543,6 +548,11 @@ describe('media composing and publishing', () => {
     ).toEqual([proxied(remoteSource, '1280'), proxied(remoteSource)]);
     await user.keyboard('{Escape}');
     fireEvent.error(remote);
+    const original = screen.getByRole('img', { name: 'Remote' });
+    expect(original.getAttribute('src')).toBe(proxied(remoteSource));
+    expect(original.getAttribute('crossorigin')).toBe('anonymous');
+    expect(screen.queryByRole('button', { name: 'Retry image' })).toBeNull();
+    fireEvent.error(original);
     expect(screen.queryByRole('img', { name: 'Remote' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Retry image' }));
     expect(screen.getByRole('img', { name: 'Remote' }).getAttribute('src')).toBe(

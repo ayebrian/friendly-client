@@ -48,15 +48,17 @@ function imageRequest(
 function PreviewImage({
   url,
   fallback,
+  fallbackProxied = false,
   alt,
   proxied,
 }: {
   url?: string;
   fallback?: string;
+  fallbackProxied?: boolean;
   alt: string;
   proxied: boolean;
 }) {
-  // A failed resized Friendly download falls back to its direct original; nothing else does.
+  // Retry a failed resize with the original while preserving proxy routing for external images.
   const [attempt, setAttempt] = useState<'primary' | 'fallback' | 'failed'>('primary');
   const src = attempt === 'primary' ? url : attempt === 'fallback' ? fallback : undefined;
   return (
@@ -68,7 +70,9 @@ function PreviewImage({
           alt={alt}
           loading="lazy"
           referrerPolicy="no-referrer"
-          crossOrigin={proxied && attempt === 'primary' ? 'anonymous' : undefined}
+          crossOrigin={
+            (attempt === 'primary' ? proxied : fallbackProxied) ? 'anonymous' : undefined
+          }
           onError={() => setAttempt(attempt === 'primary' && fallback ? 'fallback' : 'failed')}
         />
       ) : (
@@ -85,13 +89,15 @@ export function ImageThumbnail({ src, alt }: { src?: string; alt?: string }) {
   const runtime = useContext(RuntimeContext);
   const source = src ? mediaSource(src, runtime?.mediaBaseUrl) : null;
   const proxy = source && imageRequest(source, runtime?.imageProxyUrl, THUMBNAIL_WIDTH);
+  const originalProxy = source && proxy && imageRequest(source, runtime?.imageProxyUrl);
   const direct = source?.trusted ? source.url.href : undefined;
   const url = proxy?.href ?? direct;
   return (
     <PreviewImage
       key={url}
       url={url}
-      fallback={proxy ? direct : undefined}
+      fallback={proxy ? (originalProxy?.href ?? direct) : undefined}
+      fallbackProxied={!!originalProxy}
       alt={alt || 'Photo'}
       proxied={!!proxy}
     />
@@ -112,28 +118,29 @@ export function MediaContent({
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState(false);
-  const [direct, setDirect] = useState(false);
+  const [showOriginal, setShowOriginal] = useState(false);
   const source = src && mediaSource(src, runtime?.mediaBaseUrl);
   if (!source) return null;
   // The feed shows a copy sized for the column; the dialog shows the original.
   const resized =
-    kind === 'image' && !direct
+    kind === 'image' && !showOriginal
       ? imageRequest(source, runtime?.imageProxyUrl, FEED_IMAGE_WIDTH)
       : null;
   const proxied = kind === 'image' ? imageRequest(source, runtime?.imageProxyUrl) : null;
-  if (failed || (!source.trusted && !resized && !approved))
+  if (failed || (!source.trusted && !proxied && !approved))
     return (
       <span className="external-media">
         <span className="external-media-description">
           <strong>{failed ? `Could not load ${kind}` : `External ${kind}`}</strong>
           <span>{source.url.hostname}</span>
-          {!source.trusted && !resized && <span>Loading this media connects to that site.</span>}
+          {!source.trusted && !proxied && <span>Loading this media connects to that site.</span>}
         </span>
         <Button
           variant="outline"
           onClick={() => {
             setApproved(true);
             setFailed(false);
+            setShowOriginal(false);
             setAttempt((value) => value + 1);
           }}
         >
@@ -167,9 +174,9 @@ export function MediaContent({
             alt={alt ?? ''}
             loading="lazy"
             referrerPolicy="no-referrer"
-            crossOrigin={resized ? 'anonymous' : undefined}
+            crossOrigin={resized || proxied ? 'anonymous' : undefined}
             onLoad={() => setLoaded(true)}
-            onError={source.trusted && resized ? () => setDirect(true) : onError}
+            onError={resized ? () => setShowOriginal(true) : onError}
           />
         </Button>
       </DialogTrigger>
