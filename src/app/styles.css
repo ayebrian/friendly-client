@@ -344,6 +344,19 @@ h3 {
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }
+.private-post-indicator {
+  display: inline-flex;
+  align-self: center;
+  flex: none;
+}
+.private-post-indicator svg {
+  width: 14px;
+  height: 14px;
+}
+.post-card.openable .private-post-indicator {
+  position: relative;
+  z-index: 2;
+}
 .event-actions {
   display: flex;
   align-items: center;

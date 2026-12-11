@@ -42,6 +42,7 @@ const plainPostSchema = z
     rich: richSchema.optional(),
     owner: personSchema,
     instant,
+    private: z.boolean().optional(),
     edited: z.boolean().default(false),
     replyPreviews: z.array(personSchema).default([]),
   })
@@ -115,17 +116,31 @@ function tryMapPost(value: unknown): Post | undefined {
 
 function mapPost(value: unknown): Post {
   const deleted = z
-    .object({ type: z.literal('deleted'), id, accessHash: z.string(), instant })
+    .object({
+      type: z.literal('deleted'),
+      id,
+      accessHash: z.string(),
+      instant,
+      private: z.boolean().optional(),
+    })
     .safeParse(value);
-  if (deleted.success)
+  if (deleted.success) {
+    const { private: isPrivate, ...post } = deleted.data;
     return {
-      ...deleted.data,
+      ...post,
+      isPrivate,
       text: 'Post deleted',
       owner: { id: 0, nickname: '', description: '', interests: [] },
       deleted: true,
     };
-  const { rich, text, ...post } = parse(plainPostSchema, value);
-  return { ...post, text: rich?.markdown ?? text!, ...(rich ? { entities: rich.entities } : {}) };
+  }
+  const { rich, text, private: isPrivate, ...post } = parse(plainPostSchema, value);
+  return {
+    ...post,
+    isPrivate,
+    text: rich?.markdown ?? text!,
+    ...(rich ? { entities: rich.entities } : {}),
+  };
 }
 
 function richPayload(markdown: string, entities: RichEntities = {}) {

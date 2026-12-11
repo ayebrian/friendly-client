@@ -53,6 +53,7 @@ export interface Post {
   entities?: RichEntities;
   owner: Person;
   instant: string;
+  isPrivate?: boolean;
   deleted?: boolean;
   edited?: boolean;
   replyPreviews?: Person[];

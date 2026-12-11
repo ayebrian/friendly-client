@@ -13,6 +13,7 @@ import {
   DropdownMenuItem,
 } from '../../shared/ui/dropdown-menu';
 import { ConfirmAction } from '../../shared/confirm-action';
+import { PrivatePostIndicator } from '../../shared/private-post-indicator';
 import { useRuntime } from '../../shared/runtime';
 import { ReplyReference } from './ReplyReference';
 
@@ -83,6 +84,7 @@ export function PostCard({
             <PersonLink person={post.owner} />
           )}
           <div className="post-meta">
+            {post.isPrivate && <PrivatePostIndicator />}
             <time dateTime={post.instant}>{date.format(new Date(post.instant))}</time>
             {post.edited && <span>edited</span>}
           </div>
