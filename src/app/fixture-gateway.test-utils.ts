@@ -228,9 +228,20 @@ export function createFixtureGateway() {
         nextCursor: offset + 2 < roots.length ? String(offset + 2) : null,
       };
     },
-    async publish(text, replyTo) {
+    async postsByAuthor(author, cursor) {
+      const roots = posts
+        .filter((post) => post.owner.id === author.id && !post.parent && !post.deleted)
+        .toReversed();
+      const offset = Number(cursor ?? 0);
+      return {
+        items: clone(roots.slice(offset, offset + 2)),
+        nextCursor: offset + 2 < roots.length ? String(offset + 2) : null,
+      };
+    },
+    async publish(text, replyTo, _signal, privateRecipients) {
       if (replyTo) post(replyTo.id, replyTo.accessHash);
       const created = add(++nextId, self.id, text, 0, replyTo?.id);
+      if (privateRecipients) Object.assign(created, { isPrivate: true });
       return { id: created.id, accessHash: created.accessHash };
     },
     async editPost(id, text) {

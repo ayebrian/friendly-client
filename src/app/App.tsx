@@ -55,6 +55,7 @@ import { ActivityProvider, useActivity } from '../features/activity/ActivityProv
 import { ActivityPage } from '../features/activity/ActivityPage';
 import { activitySummary, countLabel, unreadCount } from '../features/activity/service';
 import { ProfilePage } from '../features/profile/ProfilePage';
+import { ProfilePosts } from '../features/posts/ProfilePosts';
 import { ThreadPage } from '../features/posts/ThreadPage';
 import { CommunityPage } from '../features/posts/CommunityPage';
 import { ComposePage } from '../features/posts/ComposePage';
@@ -329,7 +330,11 @@ function SessionApp({
             mobileOffset={{ bottom: 90, left: 12, right: 12 }}
             containerAriaLabel="App notifications"
           />
-          <Shell logout={runtime.logout} logoutError={logoutError} />
+          <Shell
+            account={session.authorization}
+            logout={runtime.logout}
+            logoutError={logoutError}
+          />
         </ActivityProvider>
       </QueryClientProvider>
     </RuntimeContext>
@@ -352,7 +357,15 @@ function StatusPage({ title, text }: { title: string; text: string }) {
   );
 }
 
-function Shell({ logout, logoutError }: { logout: () => Promise<void>; logoutError: string }) {
+function Shell({
+  account,
+  logout,
+  logoutError,
+}: {
+  account: Authorization;
+  logout: () => Promise<void>;
+  logoutError: string;
+}) {
   const { query, announcement, dismissAnnouncement, mutationError } = useActivity();
   const navigate = useNavigate();
   const location = useLocation();
@@ -493,14 +506,20 @@ function Shell({ logout, logoutError }: { logout: () => Promise<void>; logoutErr
             <Route path="/community" element={<CommunityPage />} />
             <Route path="/compose" element={<ComposePage />} />
             <Route path="/people" element={<PeoplePage />} />
-            <Route path="/people/:id/:hash" element={<PersonPage />} />
+            <Route
+              path="/people/:id/:hash"
+              element={<PersonPage renderPosts={(author) => <ProfilePosts author={author} />} />}
+            />
             <Route path="/friends" element={<FriendsPage />} />
             <Route path="/invite" element={<InvitePage key={pathname + location.hash} />} />
             <Route path="/redirect/*" element={<InvitePage key={pathname + location.hash} />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/profile/edit" element={<EditProfilePage />} />
             <Route path="/activity" element={<ActivityPage />} />
-            <Route path="/profile" element={<ProfilePage />} />
+            <Route
+              path="/profile"
+              element={<ProfilePage posts={<ProfilePosts author={account} />} />}
+            />
             <Route path="/post/:id" element={<ThreadPage />} />
             <Route path="/post/:id/:hash" element={<ThreadPage />} />
             <Route

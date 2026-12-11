@@ -36,7 +36,17 @@ export interface FriendlyGateway {
   unlinkEmail(signal?: AbortSignal): Promise<void>;
   registerPush(token: string, signal?: AbortSignal): Promise<void>;
   posts(cursor: string | null, signal?: AbortSignal): Promise<Page<Post>>;
-  publish(text: string, replyTo?: FileDescriptor, signal?: AbortSignal): Promise<FileDescriptor>;
+  postsByAuthor(
+    author: FileDescriptor,
+    cursor: string | null,
+    signal?: AbortSignal,
+  ): Promise<Page<Post>>;
+  publish(
+    text: string,
+    replyTo?: FileDescriptor,
+    signal?: AbortSignal,
+    privateRecipients?: readonly number[],
+  ): Promise<FileDescriptor>;
   editPost(id: number, text: string, signal?: AbortSignal, entities?: RichEntities): Promise<void>;
   deletePost(id: number, signal?: AbortSignal): Promise<void>;
   activityPage(cursor: string | null, signal?: AbortSignal): Promise<ActivityPage>;

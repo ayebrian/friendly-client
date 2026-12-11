@@ -18,7 +18,9 @@ export function CommunityPage() {
     queryKey: ['profile'],
     queryFn: ({ signal }) => gateway.profile(signal),
   });
-  const publish = useOperation((text: string, signal) => gateway.publish(text, undefined, signal));
+  const publish = useOperation((input: { text: string; recipients?: readonly number[] }, signal) =>
+    gateway.publish(input.text, undefined, signal, input.recipients),
+  );
   const query = useInfiniteQuery({
     queryKey: ['posts'],
     initialPageParam: null as string | null,
@@ -55,9 +57,10 @@ export function CommunityPage() {
         )}
         <PostComposer
           compact
+          allowPrivate
           label="What is happening?"
-          onSubmit={async (text) => {
-            await publish.mutateAsync(text);
+          onSubmit={async (text, recipients) => {
+            await publish.mutateAsync({ text, recipients });
             await client.invalidateQueries({ queryKey: ['posts'] });
           }}
         />

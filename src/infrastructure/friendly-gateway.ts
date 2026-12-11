@@ -319,13 +319,45 @@ export function createFriendlyGateway(options: FriendlyGatewayOptions): Friendly
       );
       return { items: raw.data.map(mapPost), nextCursor: raw.nextId };
     },
-    async publish(text, replyTo, signal) {
+    async postsByAuthor(author, cursor, signal) {
+      const raw = parse(
+        pageSchema,
+        await request(
+          `/community/from/${author.id}/${part(author.accessHash)}${cursor ? `/${part(cursor)}` : ''}`,
+          { signal },
+        ),
+      );
+      return { items: raw.data.map(mapPost), nextCursor: raw.nextId };
+    },
+    async publish(text, replyTo, signal, privateRecipients) {
+      let audience: { rich: ReturnType<typeof richPayload>; private?: true };
+      if (privateRecipients === undefined) {
+        audience = { rich: richPayload(text) };
+      } else {
+        const recipients = [...new Set(privateRecipients)];
+        if (
+          replyTo ||
+          !recipients.length ||
+          recipients.some((id) => !Number.isSafeInteger(id) || id <= 0)
+        )
+          throw new ApiError(400, 'Choose at least one friend for a new private post.');
+        if (richEntityIds(text).size)
+          throw new ApiError(400, 'Use the recipient list to choose who can see this post.');
+        const mentions = recipients.map(
+          (userId, index) => [index, { type: 'mention' as const, userId }] as const,
+        );
+        const markers = mentions.map(([index]) => `![](friendly://entity?id=${index})`).join(' ');
+        audience = {
+          private: true,
+          rich: { markdown: `${markers}\n\n${text}`, entities: Object.fromEntries(mentions) },
+        };
+      }
       return parse(
         fileSchema,
         await request('/community', {
           method: 'POST',
           body: JSON.stringify({
-            rich: richPayload(text),
+            ...audience,
             ...(replyTo ? { replyTo: { post: replyTo, continueThread: false } } : {}),
           }),
           signal,

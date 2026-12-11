@@ -7,8 +7,14 @@ import { Interests, SocialLink, PersonLink } from '../../shared/people';
 import { Markdown } from '../../shared/markdown';
 import { FriendActions } from '../../shared/friend-actions';
 import { errorMessage } from '../../shared/errors';
+import type { FileDescriptor } from '../../domain/models';
+import type { ReactNode } from 'react';
 
-export function PersonPage() {
+export function PersonPage({
+  renderPosts,
+}: {
+  renderPosts: (author: FileDescriptor) => ReactNode;
+}) {
   const { id, hash } = useParams();
   const { gateway, userId } = useRuntime();
   const personId = Number(id);
@@ -57,6 +63,8 @@ export function PersonPage() {
               </ul>
             </div>
           )}
+          {query.data.user.friendship === 'friends' &&
+            renderPosts({ id: personId, accessHash: hash! })}
         </>
       )}
     </section>
