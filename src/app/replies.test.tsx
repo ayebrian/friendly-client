@@ -24,6 +24,7 @@ afterEach(() => {
   localStorage.clear();
   history.replaceState(null, '', '/');
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 function openThread({
@@ -175,10 +176,16 @@ describe('reply context', () => {
     confirm.mockRestore();
   });
 
-  it('shows one photo beside the quote without adding nested controls or loading other media', async () => {
+  it.each([
+    { mode: 'direct', proxyUrl: '' },
+    { mode: 'proxied', proxyUrl: 'https://proxy.example.test/image' },
+  ])('shows one $mode photo beside the quote', async ({ proxyUrl }) => {
+    vi.stubEnv('VITE_IMAGE_PROXY_URL', proxyUrl);
+    vi.stubEnv('VITE_API_BASE_URL', 'https://api.getfriend.ly');
+    const original = 'https://api.getfriend.ly/files/download/21/beach';
     const media = post(
       11,
-      '![Beach](https://api.getfriend.ly/files/download/21/beach)\n![Second photo](https://api.getfriend.ly/files/download/22/second)\n<video src="https://example.com/video.mp4" controls></video>\n<audio src="https://example.com/audio.mp3" controls></audio>\n[Details](https://example.com)',
+      `![Beach](${original})\n![Second photo](https://api.getfriend.ly/files/download/22/second)\n<video src="https://example.com/video.mp4" controls></video>\n<audio src="https://example.com/audio.mp3" controls></audio>\n[Details](https://example.com)`,
     );
     const deleted = { type: 'deleted', id: 12, accessHash: 'hash-12', instant: root.instant };
     openThread({ replies: [{ type: 'thread', thread: [media, deleted, last] }] });
@@ -187,14 +194,22 @@ describe('reply context', () => {
       name: /Replying to/,
     });
     expect(mediaQuote.textContent).not.toContain('[Image');
-    const thumbnail = within(mediaQuote).getByRole('img', { name: 'Beach' });
-    expect(thumbnail.getAttribute('src')).toBe('https://api.getfriend.ly/files/download/21/beach');
-    expect(thumbnail.closest('.reply-excerpt')).toBeNull();
+    const thumbnail = () => within(mediaQuote).getByRole('img', { name: 'Beach' });
+    if (proxyUrl) {
+      const expected = new URL(proxyUrl);
+      expected.searchParams.set('url', original);
+      expected.searchParams.set('w', '160');
+      expect(thumbnail().getAttribute('src')).toBe(expected.href);
+      expect(thumbnail().getAttribute('crossorigin')).toBe('anonymous');
+      fireEvent.error(thumbnail());
+    }
+    expect(thumbnail().getAttribute('src')).toBe(original);
+    expect(thumbnail().closest('.reply-excerpt')).toBeNull();
     expect(within(mediaQuote).getAllByRole('img')).toHaveLength(1);
     expect(mediaQuote.textContent).toContain('[Video]');
     expect(mediaQuote.textContent).toContain('[Audio]');
     expect(mediaQuote.querySelector('a, button, audio, video')).toBeNull();
-    fireEvent.error(thumbnail);
+    fireEvent.error(thumbnail());
     expect(
       within(mediaQuote).getByRole('img', { name: 'Beach (preview unavailable)' }),
     ).toBeTruthy();
