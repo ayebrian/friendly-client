@@ -8,8 +8,9 @@ import { Button } from '../../shared/ui/button';
 import { errorMessage } from '../../shared/errors';
 import { Markdown } from '../../shared/markdown';
 import { Interests, SocialLink, PersonLink } from '../../shared/people';
+import type { ReactNode } from 'react';
 
-export function ProfilePage() {
+export function ProfilePage({ posts }: { posts: ReactNode }) {
   const { gateway } = useRuntime();
   const query = useQuery({
     queryKey: ['profile'],
@@ -93,6 +94,7 @@ export function ProfilePage() {
               <Link to="/settings">Account settings →</Link>
             </div>
           </div>
+          {posts}
         </>
       )}
     </section>

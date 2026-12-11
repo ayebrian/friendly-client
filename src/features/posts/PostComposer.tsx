@@ -2,11 +2,12 @@ import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useEffect, useId, useImperativeHandle, useRef, useState, type Ref } from 'react';
-import { ClipboardPaste, Paperclip, X } from 'lucide-react';
+import { ClipboardPaste, Lock, Paperclip, X } from 'lucide-react';
 import { toast } from 'sonner';
 import type { FileDescriptor, RichEntities } from '../../domain/models';
 import { Button } from '../../shared/ui/button';
 import { Input } from '../../shared/ui/input';
+import { Toggle } from '../../shared/ui/toggle';
 import { Field, FieldLabel, FieldError } from '../../shared/ui/field';
 import { Markdown } from '../../shared/markdown';
 import { ErrorNotice } from '../../shared/feedback';
@@ -17,6 +18,7 @@ import { useOperation } from '../../shared/use-operation';
 import { MediaTextEditor } from '../../shared/media-text-editor';
 import { readClipboardMedia } from '../../shared/media-transfer';
 import { maxAttachments, mediaAccept, mediaFile, mediaMarkup } from './media';
+import { PrivateRecipients } from './PrivateRecipients';
 
 type Attachment = { id: number; file: File; preview: string; uploaded?: FileDescriptor };
 export type PostComposerHandle = { confirmDiscard: (action: () => void) => void };
@@ -31,16 +33,18 @@ export function PostComposer({
   ref,
   onBusyChange,
   compact = false,
+  allowPrivate = false,
 }: {
   initial?: string;
   entities?: RichEntities;
   label?: string;
   submitLabel?: string;
-  onSubmit: (text: string) => Promise<unknown>;
+  onSubmit: (text: string, privateRecipients?: readonly number[]) => Promise<unknown>;
   onCancel?: () => void;
   ref?: Ref<PostComposerHandle>;
   onBusyChange?: (busy: boolean) => void;
   compact?: boolean;
+  allowPrivate?: boolean;
 }) {
   const { gateway } = useRuntime();
   const prefix = useId();
@@ -67,38 +71,54 @@ export function PostComposer({
     };
   }, [lifetime, mediaErrorToast]);
 
-  const schema = z.object({
-    text: z
-      .string()
-      // Whitespace can carry Markdown meaning (indented code and hard line breaks).
-      // Only normalize an entirely blank caption, including media-only drafts.
-      .transform((text) => (text.trim() ? text : ''))
-      .refine(
-        (text) => !!text || !!currentAttachments.current.length,
-        'Write a few words or add media first.',
-      ),
+  const schema = z
+    .object({
+      text: z
+        .string()
+        // Whitespace can carry Markdown meaning (indented code and hard line breaks).
+        // Only normalize an entirely blank caption, including media-only drafts.
+        .transform((text) => (text.trim() ? text : ''))
+        .refine(
+          (text) => !!text || !!currentAttachments.current.length,
+          'Write a few words or add media first.',
+        ),
+      privatePost: z.boolean(),
+      recipients: z.array(z.number().int()),
+    })
+    .refine(({ privatePost, recipients }) => !privatePost || recipients.length > 0, {
+      path: ['recipients'],
+      message: 'Choose at least one friend.',
+    });
+  const form = useForm({
+    resolver: zodResolver(schema),
+    defaultValues: { text: initial, privatePost: false, recipients: [] },
   });
-  const form = useForm({ resolver: zodResolver(schema), defaultValues: { text: initial } });
-  const send = useOperation(async (input: { text: string; files: Attachment[] }, signal) => {
-    const snippets: string[] = [];
-    for (const attachment of input.files) {
-      let descriptor = attachment.uploaded;
-      if (!descriptor) {
-        setUploading(attachment.id);
-        descriptor = await gateway.uploadMedia(attachment.file, signal);
-        signal.throwIfAborted();
-        const next = currentAttachments.current.map((item) =>
-          item.id === attachment.id ? { ...item, uploaded: descriptor } : item,
-        );
-        currentAttachments.current = next;
-        setAttachments(next);
+  const privatePost = allowPrivate && form.watch('privatePost');
+  const send = useOperation(
+    async (
+      input: { text: string; files: Attachment[]; recipients?: readonly number[] },
+      signal,
+    ) => {
+      const snippets: string[] = [];
+      for (const attachment of input.files) {
+        let descriptor = attachment.uploaded;
+        if (!descriptor) {
+          setUploading(attachment.id);
+          descriptor = await gateway.uploadMedia(attachment.file, signal);
+          signal.throwIfAborted();
+          const next = currentAttachments.current.map((item) =>
+            item.id === attachment.id ? { ...item, uploaded: descriptor } : item,
+          );
+          currentAttachments.current = next;
+          setAttachments(next);
+        }
+        snippets.push(mediaMarkup(attachment.file, gateway.fileUrl(descriptor)));
       }
-      snippets.push(mediaMarkup(attachment.file, gateway.fileUrl(descriptor)));
-    }
-    signal.throwIfAborted();
-    setUploading(null);
-    await onSubmit([input.text, ...snippets].filter(Boolean).join('\n\n'));
-  });
+      signal.throwIfAborted();
+      setUploading(null);
+      await onSubmit([input.text, ...snippets].filter(Boolean).join('\n\n'), input.recipients);
+    },
+  );
   const pending = form.formState.isSubmitting || send.isPending || readingClipboard;
   useEffect(() => {
     onBusyChange?.(pending);
@@ -148,13 +168,17 @@ export function PostComposer({
       <form
         className={`composer${compact ? ' composer-compact' : ''}`}
         noValidate
-        onSubmit={form.handleSubmit(async ({ text }) => {
+        onSubmit={form.handleSubmit(async ({ text, privatePost, recipients }) => {
           if (pending) return;
           setError('');
           try {
-            await send.mutateAsync({ text, files: currentAttachments.current });
+            await send.mutateAsync({
+              text,
+              files: currentAttachments.current,
+              recipients: allowPrivate && privatePost ? recipients : undefined,
+            });
             if (lifetime.current.signal.aborted) return;
-            form.reset({ text: '' });
+            form.reset({ text: '', privatePost: false, recipients: [] });
             previewUrls.current.forEach((url) => URL.revokeObjectURL(url));
             previewUrls.current.clear();
             currentAttachments.current = [];
@@ -208,6 +232,43 @@ export function PostComposer({
         <p className="field-hint" id={`${prefix}-media-help`}>
           Photos, GIFs, video and audio · up to 5 MB each. Choose files or paste into the editor.
         </p>
+        {allowPrivate && (
+          <div className="space-y-2">
+            <Toggle
+              type="button"
+              className="max-sm:min-h-11"
+              pressed={privatePost}
+              disabled={pending}
+              variant="outline"
+              size="lg"
+              onPressedChange={(value) => {
+                form.setValue('privatePost', value, { shouldDirty: true });
+                if (!value) {
+                  form.setValue('recipients', [], { shouldDirty: true });
+                  form.clearErrors('recipients');
+                }
+              }}
+            >
+              <Lock aria-hidden="true" /> Private post
+            </Toggle>
+            {privatePost && (
+              <Controller
+                control={form.control}
+                name="recipients"
+                render={({ field, fieldState }) => (
+                  <>
+                    <PrivateRecipients
+                      value={field.value}
+                      onChange={field.onChange}
+                      disabled={pending}
+                    />
+                    <FieldError errors={[fieldState.error]} />
+                  </>
+                )}
+              />
+            )}
+          </div>
+        )}
         <Input
           ref={picker}
           type="file"
@@ -350,7 +411,13 @@ export function PostComposer({
               </Button>
             )}
             <Button type="submit" disabled={pending}>
-              {uploading !== null ? 'Uploading…' : pending ? 'Sending…' : submitLabel}
+              {uploading !== null
+                ? 'Uploading…'
+                : pending
+                  ? 'Sending…'
+                  : privatePost
+                    ? 'Post privately'
+                    : submitLabel}
             </Button>
           </div>
         </div>
