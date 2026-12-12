@@ -1049,6 +1049,118 @@ html body[data-scroll-locked] {
   height: 100%;
   object-fit: cover;
 }
+.profile-sections {
+  margin-top: var(--space-md);
+}
+.profile-sections [role='tab'],
+.profile-sections [role='tabpanel'] {
+  font-size: var(--text-body);
+}
+.profile-sections [role='tabpanel'] > .profile-section:first-child {
+  margin-top: 0;
+  border-top: 0;
+}
+.profile-posts > .muted {
+  padding-block: var(--space-lg);
+  text-align: center;
+}
+.composer-audience {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+.composer-audience > [aria-pressed='true'],
+.recipient-mentions,
+.recipient-trigger,
+.recipient-sheet .recipient-done,
+.recipient-list button[aria-pressed='true'] > svg {
+  color: var(--color-link);
+}
+.recipient-mentions {
+  overflow-wrap: anywhere;
+  margin-bottom: var(--space-xs);
+}
+.recipient-chips {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs);
+}
+.recipient-chips button {
+  max-width: 100%;
+}
+.recipient-sheet {
+  max-height: min(80dvh, 36rem);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  overflow-y: auto;
+  font-size: var(--text-sm);
+}
+.recipient-header {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr auto 1fr;
+}
+.recipient-header button:first-child {
+  justify-self: start;
+}
+.recipient-header button:last-child {
+  justify-self: end;
+}
+.recipient-header h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.recipient-sheet [data-slot='dialog-description'],
+.recipient-sheet button {
+  font-size: var(--text-sm);
+}
+.recipient-search {
+  position: relative;
+}
+.recipient-search input {
+  padding-left: 2rem;
+}
+.recipient-search svg {
+  position: absolute;
+  left: var(--space-xs);
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  color: var(--muted-foreground);
+}
+.recipient-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 3.5rem;
+}
+.recipient-list button {
+  width: 100%;
+  justify-content: flex-start;
+  min-height: 52px;
+  gap: var(--space-sm);
+  padding-inline: var(--space-xs);
+}
+.recipient-list button[aria-pressed='true'] {
+  background: var(--secondary);
+}
+.recipient-list button > svg {
+  margin-left: auto;
+}
+@media (max-width: 600px) {
+  .recipient-sheet {
+    top: auto;
+    bottom: 0;
+    translate: -50% 0;
+    max-width: 100%;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    padding-bottom: max(var(--space-md), env(safe-area-inset-bottom));
+  }
+}
 .composer-preview {
   padding: var(--space-md);
   background: var(--secondary);
