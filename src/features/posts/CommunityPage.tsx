@@ -8,11 +8,13 @@ import { PostCard } from './PostCard';
 import { PostComposer } from './PostComposer';
 import { PostListSkeleton } from './PostListSkeleton';
 import { useOperation } from '../../shared/use-operation';
+import { FirstFriendCard, useNoFriends } from '../../shared/first-friend';
 import { Loader2, UserRound } from 'lucide-react';
 
 export function CommunityPage() {
   const { gateway } = useRuntime();
   const client = useQueryClient();
+  const noFriends = useNoFriends();
   // The same cached profile as the Profile page; a missing photo falls back to the initial.
   const profile = useQuery({
     queryKey: ['profile'],
@@ -65,13 +67,16 @@ export function CommunityPage() {
           }}
         />
       </div>
+      <FirstFriendCard id="community-invitation" />
       {!items.length && errorNotice}
       {query.isPending ? (
         <PostListSkeleton />
       ) : !items.length && !query.isError ? (
-        <EmptyState title="It is quiet here">
-          Start a conversation. Share what is on your mind.
-        </EmptyState>
+        !noFriends && (
+          <EmptyState title="It is quiet here">
+            Start a conversation. Share what is on your mind.
+          </EmptyState>
+        )
       ) : (
         <div className="post-list">
           {items.map((post) => (
