@@ -9,6 +9,7 @@ import { PersonLink, Interests } from '../../shared/people';
 import { Markdown } from '../../shared/markdown';
 import { FriendActions } from '../../shared/friend-actions';
 import { useOperation } from '../../shared/use-operation';
+import { FirstFriendCard, useNoFriends } from '../../shared/first-friend';
 
 export function PeoplePage() {
   const { gateway } = useRuntime();
@@ -17,6 +18,7 @@ export function PeoplePage() {
     queryKey: ['discover'],
     queryFn: ({ signal }) => gateway.discover(signal),
   });
+  const noFriends = useNoFriends();
   const skip = useOperation((person: { id: number; accessHash: string }, signal) =>
     gateway.declineFriend(person.id, person.accessHash, signal),
   );
@@ -32,6 +34,7 @@ export function PeoplePage() {
         <Link to="/friends">My friends</Link>
         <Link to="/invite">Invite a friend</Link>
       </div>
+      <FirstFriendCard id="people-invitation" />
       {query.isError && (
         <ErrorNotice message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
       )}
@@ -39,9 +42,11 @@ export function PeoplePage() {
       {query.isPending ? (
         <Loading />
       ) : !query.data?.length && !query.isError ? (
-        <EmptyState title="You are all caught up">
-          Check back later or invite someone with a link.
-        </EmptyState>
+        !noFriends && (
+          <EmptyState title="You are all caught up">
+            Check back later or invite someone with a link.
+          </EmptyState>
+        )
       ) : (
         <div className="people-list">
           {query.data?.map((item) => (
@@ -113,9 +118,7 @@ export function FriendsPage() {
       ) : query.isError ? (
         <ErrorNotice message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
       ) : !query.data.length ? (
-        <EmptyState title="Your circle starts here">
-          Discover people or invite a friend with a link.
-        </EmptyState>
+        <FirstFriendCard id="friends-invitation" />
       ) : (
         <ul className="friends-list">
           {query.data.map((person) => (

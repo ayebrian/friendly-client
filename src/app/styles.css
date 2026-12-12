@@ -977,6 +977,30 @@ html body[data-scroll-locked] {
   margin-top: var(--section-gap);
   padding-top: var(--space-md);
 }
+.first-friend {
+  padding: var(--space-lg) 0;
+  border-bottom: 1px solid var(--border);
+}
+.first-friend h2 {
+  font-size: var(--text-lg);
+  margin-bottom: var(--space-xs);
+}
+.first-friend > p {
+  max-width: 45ch;
+  font-size: var(--text-sm);
+  line-height: 1.7;
+  margin: 0 0 var(--space-md);
+}
+.first-friend > .first-friend-alternative {
+  margin: var(--space-md) 0 0;
+}
+.first-friend-alternative [data-slot='button'] {
+  height: auto;
+  padding: 0;
+}
+.invitation-accepted p {
+  margin: 0 0 var(--space-sm);
+}
 .profile-section h2,
 .settings-section h2,
 .section-title {

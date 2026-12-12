@@ -94,9 +94,11 @@ describe('public entry and real invitations', () => {
       expect(new Headers(request.headers).get('X-User-Id')).toBe(String(auth.id));
       expect(new Headers(request.headers).get('X-Token')).toBeNull();
       expect(adds(fetcher)).toHaveLength(1);
-      expect(
-        (screen.getByRole('button', { name: 'Invitation accepted' }) as HTMLButtonElement).disabled,
-      ).toBe(true);
+      // The accepted form gives way to where to go next instead of a disabled button.
+      expect(screen.queryByRole('button', { name: /accept/i })).toBeNull();
+      expect(screen.getByRole('link', { name: 'Open your feed' }).getAttribute('href')).toBe(
+        '/community',
+      );
     },
   );
 
