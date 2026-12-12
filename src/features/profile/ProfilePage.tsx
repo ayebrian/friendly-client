@@ -1,3 +1,4 @@
+import { ProfileSections } from '../../shared/profile-sections';
 import { PageHeader } from '../../shared/page-header';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
@@ -15,10 +16,6 @@ export function ProfilePage({ posts }: { posts: ReactNode }) {
   const query = useQuery({
     queryKey: ['profile'],
     queryFn: ({ signal }) => gateway.profile(signal),
-  });
-  const friends = useQuery({
-    queryKey: ['friends'],
-    queryFn: ({ signal }) => gateway.friends(signal),
   });
   return (
     <section className="page-content">
@@ -49,54 +46,63 @@ export function ProfilePage({ posts }: { posts: ReactNode }) {
               query.data.description || 'Share a little about yourself so your people can find you.'
             }
           />
-          <div className="profile-section">
-            <h2>Interests</h2>
-            <Interests items={query.data.interests} />
-          </div>
-          <div className="profile-section">
-            <div className="section-heading">
-              <h2>My circle</h2>
-              <Link to="/friends">All friends →</Link>
+          <ProfileSections posts={posts}>
+            <div className="profile-section">
+              <h2>Interests</h2>
+              <Interests items={query.data.interests} />
             </div>
-            {friends.isPending ? (
-              <Loading />
-            ) : friends.isError ? (
-              <ErrorNotice
-                message={errorMessage(friends.error)}
-                onRetry={() => void friends.refetch()}
-              />
-            ) : friends.data.length ? (
-              <ul className="friends-list">
-                {friends.data.slice(0, 6).map((person) => (
-                  <li key={person.id}>
-                    <PersonLink person={person} avatar />
-                    <p className="muted">{person.interests.slice(0, 3).join(' · ')}</p>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="muted">Invite someone you know or find people with shared interests.</p>
-            )}
-            <Button asChild variant="outline">
-              <Link to="/invite">
-                <Users />
-                Invite a friend
-              </Link>
-            </Button>
-          </div>
-          <div className="profile-section account-summary">
-            <Mail />
-            <div>
-              <h2>Sign-in email</h2>
-              <p className="muted">
-                {query.data.email || 'Not linked. Add an email to keep access to your account.'}
-              </p>
-              <Link to="/settings">Account settings →</Link>
+            <MyCircle />
+            <div className="profile-section account-summary">
+              <Mail />
+              <div>
+                <h2>Sign-in email</h2>
+                <p className="muted">
+                  {query.data.email || 'Not linked. Add an email to keep access to your account.'}
+                </p>
+                <Link to="/settings">Account settings →</Link>
+              </div>
             </div>
-          </div>
-          {posts}
+          </ProfileSections>
         </>
       )}
     </section>
+  );
+}
+
+function MyCircle() {
+  const { gateway } = useRuntime();
+  const friends = useQuery({
+    queryKey: ['friends'],
+    queryFn: ({ signal }) => gateway.friends(signal),
+  });
+  return (
+    <div className="profile-section">
+      <div className="section-heading">
+        <h2>My circle</h2>
+        <Link to="/friends">All friends →</Link>
+      </div>
+      {friends.isPending ? (
+        <Loading />
+      ) : friends.isError ? (
+        <ErrorNotice message={errorMessage(friends.error)} onRetry={() => void friends.refetch()} />
+      ) : friends.data.length ? (
+        <ul className="friends-list">
+          {friends.data.slice(0, 6).map((person) => (
+            <li key={person.id}>
+              <PersonLink person={person} avatar />
+              <p className="muted">{person.interests.slice(0, 3).join(' · ')}</p>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted">Invite someone you know or find people with shared interests.</p>
+      )}
+      <Button asChild variant="outline">
+        <Link to="/invite">
+          <Users />
+          Invite a friend
+        </Link>
+      </Button>
+    </div>
   );
 }

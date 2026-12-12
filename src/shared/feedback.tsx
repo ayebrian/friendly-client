@@ -24,7 +24,7 @@ export function ErrorNotice({
       <AlertDescription>
         <p>{message}</p>
         {onRetry && (
-          <Button variant="outline" onClick={onRetry}>
+          <Button type="button" variant="outline" onClick={onRetry}>
             Retry
           </Button>
         )}

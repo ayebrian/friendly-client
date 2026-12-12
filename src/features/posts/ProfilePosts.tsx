@@ -22,8 +22,7 @@ export function ProfilePosts({ author }: { author: FileDescriptor }) {
     ).values(),
   ];
   return (
-    <section className="profile-section" aria-label="Profile posts">
-      <h2>Posts</h2>
+    <section className="profile-posts" aria-label="Profile posts">
       {query.isPending && <PostListSkeleton count={2} />}
       <div className="post-list">
         {posts.map((post) => (

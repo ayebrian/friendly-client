@@ -1,3 +1,4 @@
+import { ProfileSections } from '../../shared/profile-sections';
 import { useQuery } from '@tanstack/react-query';
 import { Navigate, useParams } from 'react-router';
 import { PageHeader } from '../../shared/page-header';
@@ -46,25 +47,32 @@ export function PersonPage({
             </div>
           </div>
           <Markdown text={query.data.user.description} />
-          <div className="profile-section">
-            <h2>Interests</h2>
-            <Interests items={query.data.user.interests} />
-          </div>
-          <FriendActions person={query.data.user} />
-          {!!query.data.commonFriends.length && (
+          <ProfileSections
+            key={personId}
+            posts={
+              query.data.user.friendship === 'friends'
+                ? renderPosts({ id: personId, accessHash: hash! })
+                : undefined
+            }
+          >
             <div className="profile-section">
-              <h2>Mutual friends</h2>
-              <ul className="friends-list">
-                {query.data.commonFriends.map((person) => (
-                  <li key={person.id}>
-                    <PersonLink person={person} avatar />
-                  </li>
-                ))}
-              </ul>
+              <h2>Interests</h2>
+              <Interests items={query.data.user.interests} />
             </div>
-          )}
-          {query.data.user.friendship === 'friends' &&
-            renderPosts({ id: personId, accessHash: hash! })}
+            <FriendActions person={query.data.user} />
+            {!!query.data.commonFriends.length && (
+              <div className="profile-section">
+                <h2>Mutual friends</h2>
+                <ul className="friends-list">
+                  {query.data.commonFriends.map((person) => (
+                    <li key={person.id}>
+                      <PersonLink person={person} avatar />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </ProfileSections>
         </>
       )}
     </section>

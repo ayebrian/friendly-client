@@ -19,6 +19,7 @@ import { MediaTextEditor } from '../../shared/media-text-editor';
 import { readClipboardMedia } from '../../shared/media-transfer';
 import { maxAttachments, mediaAccept, mediaFile, mediaMarkup } from './media';
 import { PrivateRecipients } from './PrivateRecipients';
+import { usePrivateAudience, type Recipient } from './use-private-audience';
 
 type Attachment = { id: number; file: File; preview: string; uploaded?: FileDescriptor };
 export type PostComposerHandle = { confirmDiscard: (action: () => void) => void };
@@ -83,7 +84,7 @@ export function PostComposer({
           'Write a few words or add media first.',
         ),
       privatePost: z.boolean(),
-      recipients: z.array(z.number().int()),
+      recipients: z.array(z.object({ id: z.number().int().positive(), nickname: z.string() })),
     })
     .refine(({ privatePost, recipients }) => !privatePost || recipients.length > 0, {
       path: ['recipients'],
@@ -94,11 +95,11 @@ export function PostComposer({
     defaultValues: { text: initial, privatePost: false, recipients: [] },
   });
   const privatePost = allowPrivate && form.watch('privatePost');
+  const recipients = form.watch('recipients');
+  const { friends, missing, blocked, verifyAudience } = usePrivateAudience(privatePost, recipients);
   const send = useOperation(
-    async (
-      input: { text: string; files: Attachment[]; recipients?: readonly number[] },
-      signal,
-    ) => {
+    async (input: { text: string; files: Attachment[]; recipients?: Recipient[] }, signal) => {
+      verifyAudience(input.recipients);
       const snippets: string[] = [];
       for (const attachment of input.files) {
         let descriptor = attachment.uploaded;
@@ -116,7 +117,11 @@ export function PostComposer({
       }
       signal.throwIfAborted();
       setUploading(null);
-      await onSubmit([input.text, ...snippets].filter(Boolean).join('\n\n'), input.recipients);
+      verifyAudience(input.recipients);
+      await onSubmit(
+        [input.text, ...snippets].filter(Boolean).join('\n\n'),
+        input.recipients?.map((person) => person.id),
+      );
     },
   );
   const pending = form.formState.isSubmitting || send.isPending || readingClipboard;
@@ -169,7 +174,7 @@ export function PostComposer({
         className={`composer${compact ? ' composer-compact' : ''}`}
         noValidate
         onSubmit={form.handleSubmit(async ({ text, privatePost, recipients }) => {
-          if (pending) return;
+          if (pending || blocked) return;
           setError('');
           try {
             await send.mutateAsync({
@@ -179,6 +184,7 @@ export function PostComposer({
             });
             if (lifetime.current.signal.aborted) return;
             form.reset({ text: '', privatePost: false, recipients: [] });
+            setPreview(false);
             previewUrls.current.forEach((url) => URL.revokeObjectURL(url));
             previewUrls.current.clear();
             currentAttachments.current = [];
@@ -201,6 +207,18 @@ export function PostComposer({
           </FieldLabel>
           {preview ? (
             <div className="composer-preview">
+              {privatePost && !!recipients.length && (
+                <p className="recipient-mentions">
+                  {recipients
+                    .map(
+                      (person) =>
+                        '@' +
+                        (friends.data?.find((friend) => friend.id === person.id)?.nickname ??
+                          person.nickname),
+                    )
+                    .join(' ')}
+                </p>
+              )}
               <Markdown
                 text={form.getValues('text') || 'Your preview will appear here.'}
                 entities={entities}
@@ -233,7 +251,7 @@ export function PostComposer({
           Photos, GIFs, video and audio · up to 5 MB each. Choose files or paste into the editor.
         </p>
         {allowPrivate && (
-          <div className="space-y-2">
+          <div className="composer-audience">
             <Toggle
               type="button"
               className="max-sm:min-h-11"
@@ -242,6 +260,7 @@ export function PostComposer({
               variant="outline"
               size="lg"
               onPressedChange={(value) => {
+                setError('');
                 form.setValue('privatePost', value, { shouldDirty: true });
                 if (!value) {
                   form.setValue('recipients', [], { shouldDirty: true });
@@ -258,10 +277,27 @@ export function PostComposer({
                 render={({ field, fieldState }) => (
                   <>
                     <PrivateRecipients
+                      friends={friends.data ?? []}
+                      loading={friends.isPending}
+                      error={
+                        friends.isError
+                          ? 'Could not refresh friends. Retry to confirm your recipients.'
+                          : null
+                      }
+                      retry={() => void friends.refetch()}
                       value={field.value}
-                      onChange={field.onChange}
+                      onChange={(next) => {
+                        field.onChange(next);
+                        setError('');
+                      }}
                       disabled={pending}
                     />
+                    {missing && (
+                      <FieldError>Remove unavailable recipients before posting.</FieldError>
+                    )}
+                    {!field.value.length && !fieldState.error && friends.isSuccess && (
+                      <p className="field-hint">Choose at least one friend.</p>
+                    )}
                     <FieldError errors={[fieldState.error]} />
                   </>
                 )}
@@ -410,7 +446,7 @@ export function PostComposer({
                 Cancel
               </Button>
             )}
-            <Button type="submit" disabled={pending}>
+            <Button type="submit" disabled={pending || blocked}>
               {uploading !== null
                 ? 'Uploading…'
                 : pending
