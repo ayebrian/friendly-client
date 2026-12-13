@@ -191,10 +191,7 @@ function Thread() {
       ) : (
         <>
           {(retryRead || retryLater) && (
-            <ErrorNotice
-              message="Could not sync your read status."
-              onRetry={retryRead ?? retryLater}
-            />
+            <ErrorNotice message="Couldn’t sync read status." onRetry={retryRead ?? retryLater} />
           )}
           {query.isError && (
             <ErrorNotice

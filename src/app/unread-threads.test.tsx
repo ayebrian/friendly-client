@@ -196,7 +196,7 @@ describe('unread conversations', () => {
 
   it('preserves unread state on failure until an explicit retry succeeds', async () => {
     const { user, reads } = open({ path: '/post/10/hash-10', fail: true });
-    await screen.findByText('Could not sync your read status.');
+    await screen.findByText('Couldn’t sync read status.');
     expect(document.title).toBe('(1) Friendly');
     expect(reads).toEqual([readPath]);
     expect(screen.getByRole('img', { name: 'New replies' })).toBeTruthy();
@@ -219,6 +219,6 @@ describe('unread conversations', () => {
       window.dispatchEvent(new StorageEvent('storage', { key, storageArea: localStorage })),
     );
     await waitFor(() => expect(active.signal()?.aborted).toBe(true));
-    expect(screen.queryByText('Could not sync your read status.')).toBeNull();
+    expect(screen.queryByText('Couldn’t sync read status.')).toBeNull();
   });
 });
