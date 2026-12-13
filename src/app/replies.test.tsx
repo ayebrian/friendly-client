@@ -38,6 +38,7 @@ function openThread({
     const path = apiPath(url);
     let data: unknown;
     if (path === '/activity/list') data = { data: [], nextId: null };
+    else if (/^\/community\/\d+\/hash-\d+\/read$/.test(path)) return new Response(null);
     else if (path === '/community/2/10/hash-10')
       data = { post: root, upstream, replies: { data: replies, nextId } };
     else if (/^\/community\/2\/\d+\/hash-\d+$/.test(path))

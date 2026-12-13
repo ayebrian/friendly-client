@@ -1,6 +1,6 @@
 import { PageHeader } from '../../shared/page-header';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import { useLocation, useParams } from 'react-router';
+import { useLocation, useNavigationType, useParams } from 'react-router';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import type { Post } from '../../domain/models';
 import { useRuntime } from '../../shared/runtime';
@@ -12,6 +12,7 @@ import { PostCard } from './PostCard';
 import { PostComposer, type PostComposerHandle } from './PostComposer';
 import { ReplyReference } from './ReplyReference';
 import { PostListSkeleton } from './PostListSkeleton';
+import { useThreadRead } from './use-thread-read';
 
 export function ThreadPage() {
   const { id, hash } = useParams();
@@ -22,7 +23,12 @@ function Thread() {
   const { gateway } = useRuntime();
   const client = useQueryClient();
   const { id, hash } = useParams();
-  const state = useLocation().state as { accessHash?: string; reply?: boolean } | null;
+  const state = useLocation().state as {
+    accessHash?: string;
+    reply?: boolean;
+    unreadId?: number;
+  } | null;
+  const navigation = useNavigationType();
   const accessHash = hash || state?.accessHash || '';
   const postId = Number(id);
   const valid = Number.isSafeInteger(postId) && postId >= 0 && !!accessHash;
@@ -83,6 +89,19 @@ function Thread() {
     );
   };
   const main = query.data?.pages[0];
+  const unreadId = main?.post?.newUnreadId;
+  const hasMarkers = unreadId != null || !!main?.upstream.some((post) => post.newUnreadId != null);
+  const retryRead = useThreadRead(main?.post, hasMarkers);
+  // The read endpoint covers the first page. Target a later reply only once the user loads it.
+  const laterReply =
+    unreadId == null
+      ? undefined
+      : query.data?.pages
+          .slice(1)
+          .flatMap((page) => page.replies)
+          .flatMap((branch) => branch.posts)
+          .find((reply) => reply.id === unreadId);
+  const retryLater = useThreadRead(laterReply, true);
   useEffect(() => {
     if (autoReplyDone.current || !main?.post || editor) return;
     autoReplyDone.current = true;
@@ -95,6 +114,22 @@ function Thread() {
         [],
     ).values(),
   ];
+  // Don't steal the editor's focus or override the browser's Back/Forward scroll restoration.
+  const requested = navigation === 'PUSH' && !autoReply ? state?.unreadId : undefined;
+  const target =
+    requested != null &&
+    branches.some((branch) => branch.posts.some((post) => post.id === requested))
+      ? requested
+      : undefined;
+  const jumped = useRef(false);
+  useEffect(() => {
+    if (jumped.current || target == null || editor) return;
+    const element = document.getElementById(`post-${target}`);
+    if (!element) return;
+    jumped.current = true;
+    element.scrollIntoView?.({ block: 'center' });
+    element.focus({ preventScroll: true });
+  }, [target, editor]);
   const card = (post: Post, isMain = false, replyTo?: Post) => {
     const activeEditor = editor?.post.id === post.id ? editor : null;
     const anchorId = `post-${post.id}`;
@@ -111,6 +146,7 @@ function Thread() {
           anchorId={anchorId}
           replyTargetId={replyTo ? `post-${replyTo.id}` : undefined}
           main={isMain}
+          highlight={post.id === target}
           openThread={!isMain}
           busy={operation.isPending || composerBusy}
           replyTo={replyTo?.id === rootPostId ? undefined : replyTo}
@@ -154,6 +190,12 @@ function Thread() {
         <ErrorNotice message="This link is missing an access key. Open the thread from your feed or notifications." />
       ) : (
         <>
+          {(retryRead || retryLater) && (
+            <ErrorNotice
+              message="Could not sync your read status."
+              onRetry={retryRead ?? retryLater}
+            />
+          )}
           {query.isError && (
             <ErrorNotice
               message={errorMessage(query.error)}

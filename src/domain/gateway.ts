@@ -51,6 +51,7 @@ export interface FriendlyGateway {
   deletePost(id: number, signal?: AbortSignal): Promise<void>;
   activityPage(cursor: string | null, signal?: AbortSignal): Promise<ActivityPage>;
   readActivity(id: number, signal?: AbortSignal): Promise<void>;
+  readThread(id: number, accessHash: string, signal?: AbortSignal): Promise<void>;
   thread(id: number, accessHash: string, signal?: AbortSignal): Promise<Thread>;
   replies(
     id: number,

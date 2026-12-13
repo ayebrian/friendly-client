@@ -1,3 +1,4 @@
+import { Timestamp } from '../../shared/timestamp';
 import { PageHeader } from '../../shared/page-header';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
@@ -25,13 +26,6 @@ import { PrivatePostIndicator } from '../../shared/private-post-indicator';
 import type { ActivityEvent, Person } from '../../domain/models';
 import { richTextExcerpt } from '../../shared/rich-text';
 
-const dateFormatter = new Intl.DateTimeFormat('en', {
-  day: 'numeric',
-  month: 'short',
-  hour: '2-digit',
-  minute: '2-digit',
-});
-
 interface EventView {
   /** Bold text shown before the action, for events where the person is not the one acting. */
   lead?: string;
@@ -39,7 +33,7 @@ interface EventView {
   action: string;
   text?: string;
   isPrivate?: boolean;
-  link?: { to: string; label: string };
+  link?: { to: string; label: string; unreadId?: number | null };
   /** Small sign on the avatar that tells the kind of event at a glance. */
   icon: LucideIcon;
   tone: 'reply' | 'mention' | 'friend' | 'other';
@@ -64,7 +58,11 @@ function eventView(item: ActivityEvent): EventView {
         action: 'in a thread by',
         isPrivate: item.post.isPrivate || item.commonDenominator.isPrivate,
         text: richTextExcerpt(item.post.text, item.post.entities),
-        link: { to: postPath(item.commonDenominator), label: 'Open replies' },
+        link: {
+          to: postPath(item.commonDenominator),
+          label: 'Open replies',
+          unreadId: item.commonDenominator.newUnreadId,
+        },
         icon: MessagesSquare,
         tone: 'reply',
       };
@@ -185,15 +183,20 @@ export function ActivityPage() {
                   {view.text !== undefined && <p className="event-text">{view.text}</p>}
                   <div className="event-meta">
                     {view.isPrivate && <PrivatePostIndicator />}
-                    <time dateTime={item.instant}>
-                      {dateFormatter.format(new Date(item.instant))}
-                    </time>
+                    <Timestamp instant={item.instant} />
                     {isNew && <Badge variant="secondary">New</Badge>}
                   </div>
                   {view.link && (
                     <div className="event-actions">
                       <Button asChild variant="link" className="px-0">
-                        <Link to={view.link.to}>
+                        <Link
+                          to={view.link.to}
+                          state={
+                            view.link.unreadId != null
+                              ? { unreadId: view.link.unreadId }
+                              : undefined
+                          }
+                        >
                           {view.link.label}
                           <ArrowUpRight />
                         </Link>

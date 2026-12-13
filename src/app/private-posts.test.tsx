@@ -36,6 +36,8 @@ it('marks private API posts in the feed, thread and activity while keeping publi
     switch (apiPath(url)) {
       case '/community/list':
         return Response.json({ data: [privatePost, publicPost, legacyPost], nextId: null });
+      case '/community/10/hash-10/read':
+        return new Response(null, { status: 200 });
       case '/community/2/10/hash-10':
         return Response.json({
           post: privatePost,

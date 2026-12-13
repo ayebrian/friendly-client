@@ -47,6 +47,8 @@ it('requires explicit private recipients, preserves them on failure, and never r
         return submissions.length === 1
           ? new Response(null, { status: 409 })
           : Response.json(created);
+      case '/community/10/hash-10/read':
+        return new Response(null, { status: 200 });
       case '/community/2/10/hash-10':
         return Response.json({ post: created, upstream: [], replies: { data: [], nextId: null } });
       default:

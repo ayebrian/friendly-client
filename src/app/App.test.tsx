@@ -348,6 +348,8 @@ describe('session and notification integration', () => {
           if (options?.method !== 'POST') throw new Error('Expected POST');
           isRead = true;
           return new Response(null, { status: 204 });
+        case '/community/11/mention-hash/read':
+          return new Response(null, { status: 200 });
         case '/community/2/11/mention-hash':
           return Response.json({
             post: mentionPost,

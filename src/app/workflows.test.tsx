@@ -326,6 +326,7 @@ describe('pending thread operations', () => {
         const path = apiPath(url);
         if (path === '/activity/list')
           return new Response(JSON.stringify({ data: [], nextId: null }));
+        if (path === '/community/10/hash/read') return new Response(null);
         if (path === '/community/2/10/hash')
           return new Response(
             JSON.stringify({

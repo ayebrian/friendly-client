@@ -87,6 +87,8 @@ describe('Rich Text rendering and app workflows', () => {
           return json({ data: [post()], nextId: null });
         case '/feed/queue':
           return json({ entries: [] });
+        case '/community/10/post-hash/read':
+          return new Response(null, { status: 200 });
         case '/community/2/10/post-hash':
           return json({ post: post(), replies: { data: [], nextId: null }, upstream: [] });
         case '/community/10/edit': {

@@ -57,6 +57,8 @@ export interface Post {
   deleted?: boolean;
   edited?: boolean;
   replyPreviews?: Person[];
+  /** Latest unread descendant, including replies outside the current page. */
+  newUnreadId?: number | null;
 }
 
 interface ActivityBase {
