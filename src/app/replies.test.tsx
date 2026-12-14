@@ -148,10 +148,14 @@ describe('reply context', () => {
     });
   });
 
-  it('uses one dialog for leaving a thread with an unsent reply draft', async () => {
+  it('uses one dialog for leaving a thread with a reply that could not be saved', async () => {
     const user = userEvent.setup();
     openThread({ replies: [{ type: 'single', post: first }] });
     await screen.findByText('The park entrance.');
+    // A saved draft needs no prompt; the guard only protects text the browser could not keep.
+    const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Full', 'QuotaExceededError');
+    });
     await user.click(
       within(document.getElementById('post-10')!).getByRole('button', { name: 'Reply' }),
     );
@@ -175,6 +179,7 @@ describe('reply context', () => {
     expect(screen.queryByRole('textbox', { name: 'Reply to Same author' })).toBeNull();
     expect(screen.queryByRole('alertdialog')).toBeNull();
     confirm.mockRestore();
+    write.mockRestore();
   });
 
   it.each([

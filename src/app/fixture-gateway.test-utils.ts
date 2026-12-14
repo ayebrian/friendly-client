@@ -168,6 +168,9 @@ export function createFixtureGateway() {
     fileUrl(file) {
       return files.get(file.id) ?? '';
     },
+    postOverhead() {
+      return 0;
+    },
     async friends() {
       return clone(people.filter((p) => p.friendship === 'friends'));
     },

@@ -17,6 +17,7 @@ export function usePrivateAudience(privatePost: boolean, recipients: Recipient[]
     queryKey: ['friends'],
     queryFn: ({ signal }) => gateway.friends(signal),
     enabled: privatePost,
+    refetchOnMount: 'always',
   });
   const missing =
     privatePost && friends.isSuccess && hasMissingRecipients(recipients, friends.data);

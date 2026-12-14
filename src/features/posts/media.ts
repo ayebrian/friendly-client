@@ -38,8 +38,9 @@ export function mediaFile(file: File): File {
     : new File([file], file.name, { type, lastModified: file.lastModified });
 }
 
-export function mediaMarkup(file: File, url: string): string {
-  const source = new URL(url).href;
+/** A pending file contributes its markup now and its URL via the gateway's estimate. */
+export function mediaMarkup(file: File, url: string | null): string {
+  const source = url === null ? '' : new URL(url).href;
   const name = file.name.replace(/[\\[\]<>`\r\n]/g, '').trim() || 'photo';
   if (file.type.startsWith('image/'))
     return `![${name}](${source.replace(/\(/g, '%28').replace(/\)/g, '%29')})`;

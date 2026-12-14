@@ -2,12 +2,18 @@ import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useEffect, useId, useImperativeHandle, useRef, useState, type Ref } from 'react';
-import { ClipboardPaste, Lock, Paperclip, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { toast } from 'sonner';
 import type { FileDescriptor, RichEntities } from '../../domain/models';
+import { maxPostLength } from '../../domain/limits';
+import { ApiError } from '../../shared/errors';
+import { CharacterCount } from '../../shared/character-count';
+import { draftFields, openPostDraft } from '../../shared/post-drafts';
+import { DraftStatus } from './DraftStatus';
+import { useDraftSave } from './use-draft-save';
 import { Button } from '../../shared/ui/button';
 import { Input } from '../../shared/ui/input';
-import { Toggle } from '../../shared/ui/toggle';
+import { ComposerToolbar, mediaHelp } from './ComposerToolbar';
 import { Field, FieldLabel, FieldError } from '../../shared/ui/field';
 import { Markdown } from '../../shared/markdown';
 import { ErrorNotice } from '../../shared/feedback';
@@ -22,6 +28,8 @@ import { PrivateRecipients } from './PrivateRecipients';
 import { usePrivateAudience, type Recipient } from './use-private-audience';
 
 type Attachment = { id: number; file: File; preview: string; uploaded?: FileDescriptor };
+const joinPost = (text: string, snippets: string[]) =>
+  [text.trim() ? text : '', ...snippets].filter(Boolean).join('\n\n');
 export type PostComposerHandle = { confirmDiscard: (action: () => void) => void };
 
 export function PostComposer({
@@ -35,6 +43,7 @@ export function PostComposer({
   onBusyChange,
   compact = false,
   allowPrivate = false,
+  replyToId,
 }: {
   initial?: string;
   entities?: RichEntities;
@@ -46,8 +55,17 @@ export function PostComposer({
   onBusyChange?: (busy: boolean) => void;
   compact?: boolean;
   allowPrivate?: boolean;
+  replyToId?: number;
 }) {
-  const { gateway } = useRuntime();
+  const { gateway, userId } = useRuntime();
+  // Edits of existing posts must never replace a new post or reply draft.
+  const [draft] = useState(() => {
+    const target = allowPrivate ? 'new' : replyToId;
+    return target !== undefined ? openPostDraft(userId, target) : undefined;
+  });
+  const [restore, setRestore] = useState<'loading' | 'ready' | 'missing'>(
+    draft?.initial?.mediaId ? 'loading' : 'ready',
+  );
   const prefix = useId();
   const mediaErrorToast = `media-error-${prefix}`;
   const [preview, setPreview] = useState(false);
@@ -72,8 +90,26 @@ export function PostComposer({
     };
   }, [lifetime, mediaErrorToast]);
 
-  const schema = z
-    .object({
+  useEffect(() => {
+    if (!draft?.initial?.mediaId) return;
+    const signal = lifetime.current.signal;
+    void draft
+      .restoreFiles()
+      .then((files) => {
+        if (signal.aborted) return;
+        if (files.length > maxAttachments) throw new Error('Too many files');
+        const restored = files.map(mediaFile).map(createAttachment);
+        currentAttachments.current = restored;
+        setAttachments(restored);
+        setRestore('ready');
+      })
+      .catch(() => {
+        if (!signal.aborted) setRestore('missing');
+      });
+  }, [draft, lifetime]);
+
+  const schema = draftFields
+    .extend({
       text: z
         .string()
         // Whitespace can carry Markdown meaning (indented code and hard line breaks).
@@ -83,8 +119,6 @@ export function PostComposer({
           (text) => !!text || !!currentAttachments.current.length,
           'Write a few words or add media first.',
         ),
-      privatePost: z.boolean(),
-      recipients: z.array(z.object({ id: z.number().int().positive(), nickname: z.string() })),
     })
     .refine(({ privatePost, recipients }) => !privatePost || recipients.length > 0, {
       path: ['recipients'],
@@ -92,10 +126,29 @@ export function PostComposer({
     });
   const form = useForm({
     resolver: zodResolver(schema),
-    defaultValues: { text: initial, privatePost: false, recipients: [] },
+    defaultValues: {
+      text: draft?.initial?.text ?? initial,
+      privatePost: draft?.initial?.privatePost ?? false,
+      recipients: draft?.initial?.recipients ?? [],
+    },
   });
   const privatePost = allowPrivate && form.watch('privatePost');
   const recipients = form.watch('recipients');
+  const text = form.watch('text');
+  const saved = useDraftSave(
+    draft,
+    { text, privatePost, recipients },
+    attachments,
+    restore !== 'ready',
+  );
+  const pendingUploads = attachments.filter((item) => !item.uploaded).length;
+  const markup = attachments.map(({ file, uploaded }) =>
+    mediaMarkup(file, uploaded ? gateway.fileUrl(uploaded) : null),
+  );
+  const remaining =
+    maxPostLength -
+    joinPost(text, markup).length -
+    gateway.postOverhead(privatePost ? recipients.length : 0, pendingUploads);
   const { friends, missing, blocked, verifyAudience } = usePrivateAudience(privatePost, recipients);
   const send = useOperation(
     async (input: { text: string; files: Attachment[]; recipients?: Recipient[] }, signal) => {
@@ -118,22 +171,43 @@ export function PostComposer({
       signal.throwIfAborted();
       setUploading(null);
       verifyAudience(input.recipients);
+      const markdown = joinPost(input.text, snippets);
+      if (markdown.length + gateway.postOverhead(input.recipients?.length ?? 0, 0) > maxPostLength)
+        throw new ApiError(
+          400,
+          'The media link made this post too long. Shorten it and try again.',
+        );
       await onSubmit(
-        [input.text, ...snippets].filter(Boolean).join('\n\n'),
+        markdown,
         input.recipients?.map((person) => person.id),
       );
+      draft?.clear();
     },
   );
-  const pending = form.formState.isSubmitting || send.isPending || readingClipboard;
+  const pending =
+    form.formState.isSubmitting || send.isPending || readingClipboard || restore === 'loading';
   useEffect(() => {
     onBusyChange?.(pending);
     return () => onBusyChange?.(false);
   }, [pending, onBusyChange]);
   const dirty = form.formState.isDirty || !!attachments.length;
-  const guard = useUnsavedChanges(dirty && !pending);
+  const guard = useUnsavedChanges(
+    dirty && !pending,
+    draft && {
+      // No status means nothing is left to save, for example after clearing the text.
+      saved: saved === 'saved' || saved === null,
+      discard: draft.clear,
+    },
+  );
   useImperativeHandle(ref, () => ({ confirmDiscard: guard.confirmDiscard }), [
     guard.confirmDiscard,
   ]);
+
+  function createAttachment(file: File): Attachment {
+    const preview = URL.createObjectURL(file);
+    previewUrls.current.add(preview);
+    return { id: ++nextId.current, file, preview };
+  }
 
   function addFiles(files: File[]) {
     if (pending || lifetime.current.signal.aborted) return;
@@ -144,9 +218,7 @@ export function PostComposer({
         const media = mediaFile(file);
         if (next.length >= maxAttachments)
           throw new Error(`Add up to ${maxAttachments} files per post.`);
-        const url = URL.createObjectURL(media);
-        previewUrls.current.add(url);
-        next.push({ id: ++nextId.current, file: media, preview: url });
+        next.push(createAttachment(media));
       } catch (error) {
         errors.push(errorMessage(error));
       }
@@ -157,7 +229,10 @@ export function PostComposer({
     setMediaError(message);
     if (message) toast.error(message, { id: mediaErrorToast });
     else toast.dismiss(mediaErrorToast);
-    if (next.length) form.clearErrors('text');
+    if (next.length) {
+      form.clearErrors('text');
+      setRestore('ready');
+    }
   }
 
   function removeAttachment(attachment: Attachment) {
@@ -168,13 +243,26 @@ export function PostComposer({
     setAttachments(next);
   }
 
+  function resetComposer() {
+    form.reset({ text: '', privatePost: false, recipients: [] });
+    setPreview(false);
+    previewUrls.current.forEach((url) => URL.revokeObjectURL(url));
+    previewUrls.current.clear();
+    currentAttachments.current = [];
+    setAttachments([]);
+    setMediaError('');
+    setError('');
+    setRestore('ready');
+  }
+
   return (
     <>
       <form
         className={`composer${compact ? ' composer-compact' : ''}`}
         noValidate
         onSubmit={form.handleSubmit(async ({ text, privatePost, recipients }) => {
-          if (pending || blocked) return;
+          if (pending || blocked || (pendingUploads === 0 && remaining < 0) || restore !== 'ready')
+            return;
           setError('');
           try {
             await send.mutateAsync({
@@ -183,13 +271,7 @@ export function PostComposer({
               recipients: allowPrivate && privatePost ? recipients : undefined,
             });
             if (lifetime.current.signal.aborted) return;
-            form.reset({ text: '', privatePost: false, recipients: [] });
-            setPreview(false);
-            previewUrls.current.forEach((url) => URL.revokeObjectURL(url));
-            previewUrls.current.clear();
-            currentAttachments.current = [];
-            setAttachments([]);
-            setMediaError('');
+            resetComposer();
           } catch (err) {
             if (!lifetime.current.signal.aborted) setError(errorMessage(err));
           } finally {
@@ -197,7 +279,7 @@ export function PostComposer({
           }
         })}
       >
-        <Field data-invalid={!!form.formState.errors.text}>
+        <Field data-invalid={!!form.formState.errors.text || remaining < 0}>
           <FieldLabel
             id={`${prefix}-label`}
             htmlFor={`${prefix}-text`}
@@ -219,10 +301,7 @@ export function PostComposer({
                     .join(' ')}
                 </p>
               )}
-              <Markdown
-                text={form.getValues('text') || 'Your preview will appear here.'}
-                entities={entities}
-              />
+              <Markdown text={text || 'Your preview will appear here.'} entities={entities} />
             </div>
           ) : (
             <Controller
@@ -238,71 +317,56 @@ export function PostComposer({
                   disabled={pending}
                   id={`${prefix}-text`}
                   labelledBy={`${prefix}-label`}
-                  describedBy={`${prefix}-error ${prefix}-media-help`}
-                  invalid={fieldState.invalid}
+                  describedBy={`${prefix}-error ${prefix}-media-help ${prefix}-count`}
+                  invalid={fieldState.invalid || (pendingUploads === 0 && remaining < 0)}
                   compact={compact}
                 />
               )}
             />
           )}
           <FieldError id={`${prefix}-error`} errors={[form.formState.errors.text]} />
+          <CharacterCount
+            id={`${prefix}-count`}
+            remaining={remaining}
+            estimated={pendingUploads > 0}
+          />
         </Field>
-        <p className="field-hint" id={`${prefix}-media-help`}>
-          Photos, GIFs, video and audio · up to 5 MB each. Choose files or paste into the editor.
-        </p>
-        {allowPrivate && (
+        <span className="sr-only" id={`${prefix}-media-help`}>
+          {mediaHelp} Choose files or paste into the editor.
+        </span>
+        {privatePost && (
           <div className="composer-audience">
-            <Toggle
-              type="button"
-              className="max-sm:min-h-11"
-              pressed={privatePost}
-              disabled={pending}
-              variant="outline"
-              size="lg"
-              onPressedChange={(value) => {
-                setError('');
-                form.setValue('privatePost', value, { shouldDirty: true });
-                if (!value) {
-                  form.setValue('recipients', [], { shouldDirty: true });
-                  form.clearErrors('recipients');
-                }
-              }}
-            >
-              <Lock aria-hidden="true" /> Private post
-            </Toggle>
-            {privatePost && (
-              <Controller
-                control={form.control}
-                name="recipients"
-                render={({ field, fieldState }) => (
-                  <>
-                    <PrivateRecipients
-                      friends={friends.data ?? []}
-                      loading={friends.isPending}
-                      error={
-                        friends.isError
-                          ? 'Could not refresh friends. Retry to confirm your recipients.'
-                          : null
-                      }
-                      retry={() => void friends.refetch()}
-                      value={field.value}
-                      onChange={(next) => {
-                        field.onChange(next);
-                        setError('');
-                      }}
-                      disabled={pending}
-                    />
-                    {missing && (
-                      <FieldError>Remove unavailable recipients before posting.</FieldError>
-                    )}
-                    {!field.value.length && !fieldState.error && friends.isSuccess && (
-                      <p className="field-hint">Choose at least one friend.</p>
-                    )}
-                    <FieldError errors={[fieldState.error]} />
-                  </>
-                )}
-              />
-            )}
+            <Controller
+              control={form.control}
+              name="recipients"
+              render={({ field, fieldState }) => (
+                <>
+                  <PrivateRecipients
+                    friends={friends.data ?? []}
+                    loading={friends.isPending}
+                    error={
+                      friends.isError
+                        ? 'Could not refresh friends. Retry to confirm your recipients.'
+                        : null
+                    }
+                    retry={() => void friends.refetch()}
+                    value={field.value}
+                    onChange={(next) => {
+                      field.onChange(next);
+                      setError('');
+                    }}
+                    disabled={pending}
+                  />
+                  {missing && (
+                    <FieldError>Remove unavailable recipients before posting.</FieldError>
+                  )}
+                  {!field.value.length && !fieldState.error && friends.isSuccess && (
+                    <p className="field-hint">Choose at least one friend.</p>
+                  )}
+                  <FieldError errors={[fieldState.error]} />
+                </>
+              )}
+            />
           </div>
         )}
         <Input
@@ -374,6 +438,14 @@ export function PostComposer({
           </div>
         )}
         {error && <ErrorNotice message={error} />}
+        {restore === 'missing' && (
+          <div>
+            <ErrorNotice message="Draft attachments could not be restored. Choose your files again or remove the missing attachments." />
+            <Button type="button" variant="link" onClick={() => setRestore('ready')}>
+              Remove missing attachments
+            </Button>
+          </div>
+        )}
         <span className="sr-only" role="status">
           {uploading !== null
             ? 'Uploading media…'
@@ -383,80 +455,50 @@ export function PostComposer({
                 ? `${attachments.length} files attached`
                 : ''}
         </span>
-        <div className="composer-toolbar">
-          <div className="composer-media-actions">
-            <Button
-              type="button"
-              variant="ghost"
-              aria-label="Add media"
-              disabled={pending}
-              onClick={() => picker.current?.click()}
-            >
-              <Paperclip />
-              Media
-            </Button>
-            {typeof navigator.clipboard?.read === 'function' && (
-              <Button
-                type="button"
-                variant="ghost"
-                aria-label="Paste media"
-                disabled={pending}
-                onClick={async () => {
-                  const signal = lifetime.current.signal;
-                  setReadingClipboard(true);
-                  setMediaError('');
-                  toast.dismiss(mediaErrorToast);
-                  try {
-                    const files = await readClipboardMedia();
-                    signal.throwIfAborted();
-                    addFiles(files);
-                  } catch {
-                    if (!signal.aborted) {
-                      const message =
-                        'Could not read media from the clipboard. Paste into the editor or choose a file.';
-                      setMediaError(message);
-                      toast.error(message, { id: mediaErrorToast });
-                    }
-                  } finally {
-                    if (!signal.aborted) setReadingClipboard(false);
+        <ComposerToolbar
+          pending={pending}
+          uploading={uploading !== null}
+          blocked={blocked || (pendingUploads === 0 && remaining < 0) || restore !== 'ready'}
+          privatePost={privatePost}
+          submitLabel={submitLabel}
+          preview={preview}
+          togglePreview={() => setPreview((v) => !v)}
+          onCancel={onCancel ? () => guard.confirmDiscard(onCancel) : undefined}
+          addMedia={() => picker.current?.click()}
+          onPrivateChange={
+            allowPrivate
+              ? (value) => {
+                  setError('');
+                  form.setValue('privatePost', value, { shouldDirty: true });
+                  if (!value) {
+                    form.setValue('recipients', [], { shouldDirty: true });
+                    form.clearErrors('recipients');
                   }
-                }}
-              >
-                <ClipboardPaste />
-                Paste
-              </Button>
-            )}
-          </div>
-          <div className="form-actions">
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={pending}
-              onClick={() => setPreview((v) => !v)}
-            >
-              {preview ? 'Editor' : 'Preview'}
-            </Button>
-            {onCancel && (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={pending}
-                onClick={() => guard.confirmDiscard(onCancel)}
-              >
-                Cancel
-              </Button>
-            )}
-            <Button type="submit" disabled={pending || blocked}>
-              {uploading !== null
-                ? 'Uploading…'
-                : pending
-                  ? 'Sending…'
-                  : privatePost
-                    ? 'Post privately'
-                    : submitLabel}
-            </Button>
-          </div>
-        </div>
+                }
+              : undefined
+          }
+          pasteMedia={async () => {
+            const signal = lifetime.current.signal;
+            setReadingClipboard(true);
+            setMediaError('');
+            toast.dismiss(mediaErrorToast);
+            try {
+              const files = await readClipboardMedia();
+              signal.throwIfAborted();
+              addFiles(files);
+            } catch {
+              if (!signal.aborted) {
+                const message =
+                  'Could not read media from the clipboard. Paste into the editor or choose a file.';
+                setMediaError(message);
+                toast.error(message, { id: mediaErrorToast });
+              }
+            } finally {
+              if (!signal.aborted) setReadingClipboard(false);
+            }
+          }}
+        />
+        {saved && <DraftStatus saved={saved} pending={pending} onDiscard={resetComposer} />}
       </form>
       {guard.confirmation}
     </>

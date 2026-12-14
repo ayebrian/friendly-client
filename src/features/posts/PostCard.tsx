@@ -22,6 +22,7 @@ export function PostCard({
   post,
   main = false,
   onReply,
+  hasReplyDraft,
   onEdit,
   onDelete,
   busy = false,
@@ -34,6 +35,7 @@ export function PostCard({
   post: Post;
   main?: boolean;
   onReply?: () => void;
+  hasReplyDraft?: boolean;
   onEdit?: () => void;
   onDelete?: () => Promise<unknown>;
   busy?: boolean;
@@ -123,7 +125,7 @@ export function PostCard({
             {onReply ? (
               <Button variant="ghost" onClick={onReply} disabled={busy}>
                 <Reply />
-                Reply
+                {hasReplyDraft ? 'Continue reply' : 'Reply'}
               </Button>
             ) : (
               <Button asChild variant="ghost">

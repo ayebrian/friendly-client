@@ -20,9 +20,10 @@ sky and Lucide, with the user’s Inter font override, applied to the existing V
   separate “Open thread” link. Hover (fine pointers) and active (touch) feedback use the
   shared `--muted` surface with the standard 150ms transition.
 - Reply from the feed opens the thread with the reply editor already focused; Reply in a
-  thread opens the inline editor for that post. Leaving a thread while a reply draft is
-  unsent asks for confirmation, both for the stretched post link and for the composer’s
-  own navigation guard.
+  thread opens the inline editor for that post. A reply draft saved in this browser lets
+  the reader leave the thread or switch replies without a prompt. Only an editor that
+  could not save asks for confirmation, both for the stretched post link and for the
+  composer’s own navigation guard.
 - The context column observes the existing friends cache. It introduces no extra
   background requests. Discovery and invitation links remain useful before loading friends.
 - At 1100px and below, the context column disappears. From 601–900px the left
@@ -61,6 +62,10 @@ Use the named spacing scale and layout tokens in `tokens.css`. Section breaks us
 Surfaces use the preset’s 10px base radius; controls use Mira’s smaller radius.
 Avatars remain circular. Desktop buttons are 32px and inputs 36px tall. Mobile
 buttons, tabs and inputs retain at least 44px touch targets.
+Nested panels use concentric radii with `R = r + d`, where `r` is the inner
+control radius and `d` is the inset to the panel edge. A 10px control inset 16px
+from the panel edge therefore sits in a 26px panel radius. Form submit buttons
+use the control radius with the existing default, outline or ghost treatment.
 Hover feedback lasts 150ms; focus rings appear immediately. Posts, reply editors,
 previews and attachments appear with a subtle 180ms fade and 4px movement.
 Keep the page shell and sticky columns still; existing posts remain mounted during

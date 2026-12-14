@@ -1117,7 +1117,7 @@ html body[data-scroll-locked] {
   gap: var(--space-xs);
   min-width: 0;
 }
-.composer-audience > [aria-pressed='true'],
+.composer-toolbar > [aria-pressed='true'],
 .recipient-mentions,
 .recipient-trigger,
 .recipient-sheet .recipient-done,
@@ -1129,13 +1129,26 @@ html body[data-scroll-locked] {
   margin-bottom: var(--space-xs);
 }
 .recipient-chips {
-  width: 100%;
+  order: -1;
+  min-width: 0;
+  max-width: 100%;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2xs);
 }
 .recipient-chips button {
   max-width: 100%;
+  border-radius: var(--radius-control);
+  padding-inline: var(--space-sm);
+  font-size: var(--text-sm);
+}
+.recipient-chips button svg,
+.recipient-trigger svg {
+  width: 17px;
+  height: 17px;
+}
+.recipient-trigger {
+  font-size: var(--text-sm);
 }
 .recipient-sheet {
   max-height: min(80dvh, 36rem);
@@ -1213,17 +1226,43 @@ html body[data-scroll-locked] {
   border-radius: var(--radius);
   min-height: 88px;
 }
-.composer > .field-hint {
-  margin-bottom: 0;
+.composer {
+  container: composer / inline-size;
+  min-width: 0;
+}
+.draft-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  font-size: var(--text-xs);
+  color: var(--muted-foreground);
+}
+.draft-status button {
+  padding-inline: var(--space-xs);
 }
 .media-text-editor {
   display: block;
   min-height: 120px;
+  max-height: 42dvh;
+  overflow-y: auto;
+  border-radius: var(--radius-control);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .composer-compact .media-text-editor {
-  min-height: 64px;
+  min-height: 44px;
+  max-height: 32dvh;
+  padding: var(--space-xs) 0;
+  font-size: 1rem;
+  line-height: 1.5;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.composer-compact .media-text-editor:focus-visible {
+  border-radius: 0;
+  border-bottom-color: var(--ring);
 }
 .media-text-editor[data-empty='true']::before {
   content: attr(data-placeholder);
@@ -1234,19 +1273,76 @@ html body[data-scroll-locked] {
   opacity: 0.5;
   cursor: not-allowed;
 }
-.composer-toolbar,
-.composer-media-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2xs);
-}
 .composer-toolbar {
-  justify-content: space-between;
-  gap: var(--space-xs);
+  display: flex;
+  align-items: center;
+  margin-left: calc(-1 * var(--space-xs));
 }
-.composer-toolbar .form-actions {
+.composer-toolbar > button {
+  flex-shrink: 0;
+  border-radius: var(--radius-control);
+  gap: var(--space-xs);
+  font-size: var(--text-sm);
+}
+.composer-toolbar > button:not(.composer-submit) {
+  padding-inline: 6px;
+}
+.composer-toolbar > button:not(.composer-submit) svg {
+  height: 18px;
+  width: 18px;
+}
+.composer-toolbar > button:not(.composer-submit):not([aria-pressed='true']) {
+  color: var(--muted-foreground);
+}
+.composer-toolbar > button:not(.composer-submit):hover {
+  color: var(--foreground);
+}
+.composer-toolbar .composer-submit {
   margin-left: auto;
+  min-width: 68px;
+  padding-inline: var(--space-md);
+  border: 0;
+  font-weight: 600;
+}
+.composer-submit .short-action {
+  display: none;
+}
+@container composer (max-width: 34rem) {
+  .composer-toolbar > button:not(.composer-submit) {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+  .composer-toolbar > button:not(.composer-submit) svg {
+    width: 21px;
+    height: 21px;
+  }
+  .composer-toolbar > button span {
+    display: none;
+  }
+  .composer-toolbar .composer-submit {
+    height: 44px;
+    min-width: 64px;
+    padding-inline: var(--space-sm);
+    gap: var(--space-2xs);
+  }
+  .composer-submit span.short-action {
+    display: inline;
+  }
+  .composer-toolbar .composer-submit svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+@container composer (max-width: 18rem) {
+  .composer-toolbar .composer-submit {
+    padding-inline: 5px;
+  }
+}
+@container composer (max-width: 15.5rem) {
+  .composer-compact .composer-toolbar {
+    margin-left: calc(-1 * (40px + var(--space-sm)));
+  }
 }
 .composer-attachments {
   display: grid;
@@ -1296,11 +1392,15 @@ html body[data-scroll-locked] {
   min-height: 44px;
 }
 .thread-editor {
+  --editor-inset: var(--space-md);
   background: var(--secondary);
-  border-radius: var(--radius);
+  border-radius: calc(var(--radius-control) + var(--editor-inset));
   margin-block: var(--space-md);
-  padding: var(--space-md);
+  padding: var(--editor-inset);
   scroll-margin-block: 80px;
+}
+.thread-editor .composer-toolbar {
+  margin-left: 0;
 }
 .thread-editor .composer {
   margin-top: 0;
@@ -1828,9 +1928,6 @@ html body[data-scroll-locked] {
   .avatar-preview {
     width: 56px;
     height: 56px;
-  }
-  .thread-editor {
-    padding: var(--space-md);
   }
   .form-actions {
     gap: var(--space-xs);
