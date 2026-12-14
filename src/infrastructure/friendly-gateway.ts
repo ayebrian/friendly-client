@@ -159,7 +159,6 @@ function checkPostLimits(markdown: string, entityCount = 0) {
 }
 
 function richPayload(markdown: string, entities: RichEntities = {}) {
-  checkPostLimits(markdown);
   const payload: Record<string, { type: 'mention'; userId: number }> = {};
   const ids = richEntityIds(markdown);
   checkPostLimits(markdown, ids.size);

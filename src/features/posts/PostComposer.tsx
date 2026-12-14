@@ -194,7 +194,8 @@ export function PostComposer({
   const guard = useUnsavedChanges(
     dirty && !pending,
     draft && {
-      saved: saved === 'saved',
+      // No status means nothing is left to save, for example after clearing the text.
+      saved: saved === 'saved' || saved === null,
       discard: draft.clear,
     },
   );

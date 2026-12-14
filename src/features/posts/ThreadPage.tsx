@@ -4,7 +4,7 @@ import { useLocation, useParams } from 'react-router';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import type { Post } from '../../domain/models';
 import { useRuntime } from '../../shared/runtime';
-import { replyDraftTime } from '../../shared/post-drafts';
+import { replyDraftTimes } from '../../shared/post-drafts';
 import { useOperation } from '../../shared/use-operation';
 import { ErrorNotice } from '../../shared/feedback';
 import { Button } from '../../shared/ui/button';
@@ -96,9 +96,10 @@ function Thread() {
         ...main.upstream,
         ...main.replies.flatMap((branch) => branch.posts),
       ];
+      const times = replyDraftTimes(userId);
       const latest = posts
         .filter((post) => !post.deleted)
-        .map((post) => ({ post, updated: replyDraftTime(userId, post.id) ?? 0 }))
+        .map((post) => ({ post, updated: times.get(post.id) ?? 0 }))
         .sort((a, b) => b.updated - a.updated)[0];
       if (latest?.updated) setEditor({ mode: 'reply', post: latest.post });
     }
@@ -110,6 +111,7 @@ function Thread() {
         [],
     ).values(),
   ];
+  const drafts = replyDraftTimes(userId);
   const card = (post: Post, isMain = false, replyTo?: Post) => {
     const activeEditor = editor?.post.id === post.id ? editor : null;
     const anchorId = `post-${post.id}`;
@@ -130,7 +132,7 @@ function Thread() {
           busy={operation.isPending || composerBusy}
           replyTo={replyTo?.id === rootPostId ? undefined : replyTo}
           onReply={() => openEditor({ mode: 'reply', post })}
-          hasReplyDraft={!activeEditor && !!replyDraftTime(userId, post.id)}
+          hasReplyDraft={!activeEditor && drafts.has(post.id)}
           onEdit={() => openEditor({ mode: 'edit', post })}
           onDelete={async () => {
             await operation.mutateAsync({ mode: 'delete', post });

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it } from 'vitest';
-import { openPostDraft } from './post-drafts';
+import { openPostDraft, replyDraftTimes } from './post-drafts';
 import { profileSchema } from './profile-form';
 
 afterEach(() => localStorage.clear());
@@ -52,4 +52,12 @@ it('never treats a damaged private draft as public or restores it into a reply',
     localStorage.setItem(key, broken);
     expect(openPostDraft(1, 'new').initial).toBeUndefined();
   }
+});
+
+it('reads reply draft times of one account only', async () => {
+  const fields = { text: 'Reply', privatePost: false, recipients: [] };
+  await openPostDraft(1, 4).save(fields, []);
+  await openPostDraft(1, 'new').save(fields, []);
+  await openPostDraft(2, 5).save(fields, []);
+  expect([...replyDraftTimes(1).keys()]).toEqual([4]);
 });

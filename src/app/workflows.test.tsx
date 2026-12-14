@@ -45,29 +45,44 @@ const event = {
 const auth = { id: 1, accessHash: 'test-hash' };
 
 describe('feed, drafts and form recovery', () => {
-  it('blocks browser Back, keeps the draft on cancellation and only discards with confirmation', async () => {
+  it('lets browser Back leave a saved draft and guards one that cannot be saved', async () => {
     const user = userEvent.setup();
     renderFixtureApp(<App />);
     await user.click(await screen.findByRole('link', { name: 'Home' }));
     await user.click(screen.getByRole('link', { name: 'New post' }));
-    const input = await screen.findByRole('textbox', { name: 'New post' });
-    await user.type(input, 'Keep this browser-history draft');
-
-    await act(async () => history.back());
-    await screen.findByRole('alertdialog');
-    await user.click(screen.getByRole('button', { name: 'Keep editing' }));
-    await waitFor(() => expect(location.pathname).toBe('/compose'));
-    expect(input.textContent).toBe('Keep this browser-history draft');
-    // A native reload can now restore the saved draft without interrupting the user.
+    await user.type(
+      await screen.findByRole('textbox', { name: 'New post' }),
+      'Keep this browser-history draft',
+    );
     await screen.findByText('Draft saved');
     const unload = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(unload);
     expect(unload.defaultPrevented).toBe(false);
 
     await act(async () => history.back());
+    await waitFor(() => expect(location.pathname).toBe('/community'));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    await act(async () => history.forward());
+    await screen.findByRole('heading', { name: 'Create a post' });
+    const input = screen.getByRole('textbox', { name: 'New post' });
+    expect(input.textContent).toBe('Keep this browser-history draft');
+
+    const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Full', 'QuotaExceededError');
+    });
+    await user.type(input, '!');
+    await screen.findByText('Couldn’t save this draft locally.');
+    await act(async () => history.back());
+    await screen.findByRole('alertdialog');
+    await user.click(screen.getByRole('button', { name: 'Keep editing' }));
+    await waitFor(() => expect(location.pathname).toBe('/compose'));
+    // jsdom puts the caret at the start of restored text; only the content matters here.
+    expect(input.textContent?.replace('!', '')).toBe('Keep this browser-history draft');
+    await act(async () => history.back());
     await screen.findByRole('alertdialog');
     await user.click(screen.getByRole('button', { name: 'Discard changes' }));
     await waitFor(() => expect(location.pathname).toBe('/community'));
+    write.mockRestore();
     await act(async () => history.forward());
     await screen.findByRole('heading', { name: 'Create a post' });
     expect(screen.getByRole('textbox', { name: 'New post' }).textContent).toBe('');
@@ -225,31 +240,36 @@ describe('feed, drafts and form recovery', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('keeps the draft when switching reply targets is declined', async () => {
+  it('switches reply targets without a prompt and keeps the first draft', async () => {
     const user = userEvent.setup();
     renderFixtureApp(<App />);
     await user.click((await screen.findAllByRole('link', { name: 'Open reply' }))[0]);
     await screen.findByRole('heading', { name: 'Thread' });
     const replies = screen.getAllByRole('button', { name: 'Reply' });
     const original = replies.at(-1)!;
+    const originalPost = original.closest('article')!;
     const destination = replies[0];
     original.focus();
     await user.keyboard('{Enter}');
     const input = await screen.findByLabelText(/Reply to/);
     await waitFor(() => expect(document.activeElement).toBe(input));
-    expect(original.closest('article')?.nextElementSibling?.contains(input)).toBe(true);
+    expect(originalPost.nextElementSibling?.contains(input)).toBe(true);
     await user.type(input, 'Не потерять ответ');
     await user.click(original);
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(input.textContent).toBe('Не потерять ответ');
+    await screen.findByText('Draft saved');
     await user.click(destination);
-    await user.click(await screen.findByRole('button', { name: 'Keep editing' }));
-    expect(input.textContent).toBe('Не потерять ответ');
-    await user.click(destination);
-    await user.click(await screen.findByRole('button', { name: 'Discard changes' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     const nextInput = await screen.findByLabelText('Reply to Alex');
     expect(destination.closest('article')?.nextElementSibling?.contains(nextInput)).toBe(true);
     expect(nextInput.textContent).toBe('');
+    await user.click(within(originalPost).getByRole('button', { name: 'Continue reply' }));
+    await waitFor(() =>
+      expect(originalPost.nextElementSibling?.querySelector('[role="textbox"]')?.textContent).toBe(
+        'Не потерять ответ',
+      ),
+    );
   });
 
   it('keeps the current photo after an invalid file and still saves the profile', async () => {

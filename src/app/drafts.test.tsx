@@ -36,7 +36,7 @@ describe('saved drafts', () => {
     await screen.findByText('Draft saved');
     expect(stored()).toMatchObject(initial);
     await user.click(screen.getByRole('link', { name: 'New post' }));
-    await user.click(await screen.findByRole('button', { name: 'Keep draft' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     expect((await screen.findByRole('textbox', { name: 'New post' })).textContent).toBe(body);
     await user.click(userButton('Preview'));
     expect(document.querySelector('.composer-preview pre code')?.textContent).toContain(
@@ -60,7 +60,6 @@ describe('saved drafts', () => {
     input(await screen.findByRole('textbox', { name: 'Reply to Alex' }), 'For the root');
     await screen.findByText('Draft saved');
     await clickReply(4);
-    await user.click(await screen.findByRole('button', { name: 'Keep draft' }));
     input(await screen.findByRole('textbox', { name: 'Reply to Marina' }), 'For Marina');
     await screen.findByText('Draft saved');
     expect(stored(4)?.text).toBe('For Marina');
@@ -176,51 +175,64 @@ describe('saved drafts', () => {
     expect(screen.queryByText('Draft saved')).toBeNull();
   });
 
-  it.each(['logout', 'switch', 'expiry'])('clears the old account on %s', async (mode) => {
-    history.replaceState(null, '', '/community');
-    await openPostDraft(1, 10).save(initial, []);
-    await openPostDraft(10, 1).save(initial, []);
-    await openPostDraft(1, 'new').save(initial, []);
-    localStorage.setItem(link, JSON.stringify(auth));
-    vi.stubGlobal(
-      'fetch',
-      vi.fn<typeof fetch>(async (url) => {
-        switch (apiPath(url)) {
-          case '/activity/list':
-            if (mode === 'expiry') return new Response(null, { status: 401 });
-            return Response.json({ data: [], nextId: null });
-          case '/network/details':
-            return Response.json({ friends: [friend] });
-          case '/community/list':
-            return Response.json({ data: [], nextId: null });
-          case '/users/details2':
-            return Response.json({ user: { ...auth, nickname: 'Alex' } });
-          case '/auth/logout':
-            return new Response(null);
-          default:
-            throw new Error(apiPath(url));
-        }
-      }),
-    );
-    renderApp(<App />);
-    if (mode === 'logout') {
-      const user = userEvent.setup();
-      await user.click(await screen.findByRole('button', { name: 'Account menu' }));
-      await user.click(await screen.findByRole('menuitem', { name: 'Sign out' }));
-    } else if (mode === 'switch') {
-      await screen.findByText('Draft saved');
-      localStorage.setItem(link, JSON.stringify({ id: 2, accessHash: 'second' }));
-      act(() =>
-        window.dispatchEvent(new StorageEvent('storage', { key: link, storageArea: localStorage })),
+  it.each(['logout', 'switch', 'expiry'])(
+    'handles drafts of the old account on %s',
+    async (mode) => {
+      history.replaceState(null, '', '/community');
+      await openPostDraft(1, 10).save(initial, []);
+      await openPostDraft(10, 1).save(initial, []);
+      await openPostDraft(1, 'new').save(initial, []);
+      localStorage.setItem(link, JSON.stringify(auth));
+      vi.stubGlobal(
+        'fetch',
+        vi.fn<typeof fetch>(async (url) => {
+          switch (apiPath(url)) {
+            case '/activity/list':
+              if (mode === 'expiry') return new Response(null, { status: 401 });
+              return Response.json({ data: [], nextId: null });
+            case '/network/details':
+              return Response.json({ friends: [friend] });
+            case '/community/list':
+              return Response.json({ data: [], nextId: null });
+            case '/users/details2':
+              return Response.json({ user: { ...auth, nickname: 'Alex' } });
+            case '/auth/logout':
+              return new Response(null);
+            default:
+              throw new Error(apiPath(url));
+          }
+        }),
       );
-      expect((await screen.findByRole('textbox', { name: 'What is happening?' })).textContent).toBe(
-        '',
-      );
-    }
-    await waitFor(() => expect(stored()).toBeUndefined());
-    expect(stored(10)).toBeUndefined();
-    expect(openPostDraft(10, 1).initial?.text).toBe(body);
-  });
+      renderApp(<App />);
+      if (mode === 'logout') {
+        const user = userEvent.setup();
+        await user.click(await screen.findByRole('button', { name: 'Account menu' }));
+        await user.click(await screen.findByRole('menuitem', { name: 'Sign out' }));
+      } else if (mode === 'switch') {
+        await screen.findByText('Draft saved');
+        localStorage.setItem(link, JSON.stringify({ id: 2, accessHash: 'second' }));
+        act(() =>
+          window.dispatchEvent(
+            new StorageEvent('storage', { key: link, storageArea: localStorage }),
+          ),
+        );
+        expect(
+          (await screen.findByRole('textbox', { name: 'What is happening?' })).textContent,
+        ).toBe('');
+      }
+      // Signing in removes drafts of every other account on this browser.
+      await waitFor(() => expect(openPostDraft(10, 1).initial).toBeUndefined());
+      if (mode === 'expiry') {
+        // The same account signs in again and finds its drafts.
+        await screen.findByText('Your session has ended. Please sign in again.');
+        expect(stored()).toMatchObject(initial);
+        expect(stored(10)).toMatchObject(initial);
+        return;
+      }
+      await waitFor(() => expect(stored()).toBeUndefined());
+      expect(stored(10)).toBeUndefined();
+    },
+  );
 
   it('counts Markdown for recipients, rejects excess text, and recovers when shortened', async () => {
     localStorage.setItem(link, JSON.stringify(auth));
