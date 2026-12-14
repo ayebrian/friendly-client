@@ -1,7 +1,15 @@
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useEffect, useId, useImperativeHandle, useRef, useState, type Ref } from 'react';
+import {
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type Ref,
+} from 'react';
 import { X } from 'lucide-react';
 import { toast } from 'sonner';
 import type { FileDescriptor, RichEntities } from '../../domain/models';
@@ -26,6 +34,17 @@ import { readClipboardMedia } from '../../shared/media-transfer';
 import { maxAttachments, mediaAccept, mediaFile, mediaMarkup } from './media';
 import { PrivateRecipients } from './PrivateRecipients';
 import { usePrivateAudience, type Recipient } from './use-private-audience';
+
+/** Ctrl+Enter, or Cmd+Enter on macOS. Plain Enter keeps inserting a line break. */
+function isSubmitShortcut(event: KeyboardEvent<HTMLElement>) {
+  return (
+    event.key === 'Enter' &&
+    (event.ctrlKey || event.metaKey) &&
+    !event.altKey &&
+    !event.shiftKey &&
+    !event.nativeEvent.isComposing
+  );
+}
 
 type Attachment = { id: number; file: File; preview: string; uploaded?: FileDescriptor };
 const joinPost = (text: string, snippets: string[]) =>
@@ -190,6 +209,7 @@ export function PostComposer({
     onBusyChange?.(pending);
     return () => onBusyChange?.(false);
   }, [pending, onBusyChange]);
+  const submitBlocked = blocked || (pendingUploads === 0 && remaining < 0) || restore !== 'ready';
   const dirty = form.formState.isDirty || !!attachments.length;
   const guard = useUnsavedChanges(
     dirty && !pending,
@@ -260,9 +280,16 @@ export function PostComposer({
       <form
         className={`composer${compact ? ' composer-compact' : ''}`}
         noValidate
+        onKeyDown={(event) => {
+          if (!isSubmitShortcut(event)) return;
+          // Portaled menus bubble through React but are not part of this form.
+          if (!event.currentTarget.contains(event.target as Node)) return;
+          // Never turn the shortcut into a line break, even while sending is blocked.
+          event.preventDefault();
+          if (!pending && !submitBlocked) event.currentTarget.requestSubmit();
+        }}
         onSubmit={form.handleSubmit(async ({ text, privatePost, recipients }) => {
-          if (pending || blocked || (pendingUploads === 0 && remaining < 0) || restore !== 'ready')
-            return;
+          if (pending || submitBlocked) return;
           setError('');
           try {
             await send.mutateAsync({
@@ -458,7 +485,7 @@ export function PostComposer({
         <ComposerToolbar
           pending={pending}
           uploading={uploading !== null}
-          blocked={blocked || (pendingUploads === 0 && remaining < 0) || restore !== 'ready'}
+          blocked={submitBlocked}
           privatePost={privatePost}
           submitLabel={submitLabel}
           preview={preview}
