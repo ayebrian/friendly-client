@@ -2418,3 +2418,86 @@ html body[data-scroll-locked] {
     padding: 24px;
   }
 }
+
+/* Quick reactions: one row that scrolls in narrow composers and wraps in wide ones.
+   The set editor stays outside the scroller, so it is always in reach. */
+.quick-reactions {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-xs);
+}
+.quick-reaction-list {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  gap: var(--space-xs);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  /* Room for focus rings inside the scroller. */
+  padding: 3px;
+  margin: -3px;
+}
+.quick-reaction-list::-webkit-scrollbar {
+  display: none;
+}
+@container composer (min-width: 34rem) {
+  .quick-reaction-list {
+    flex-wrap: wrap;
+  }
+}
+.quick-reactions .quick-reaction {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: var(--radius-control);
+  font-size: 1.5rem;
+  line-height: 1;
+}
+.quick-reactions .quick-reaction-edit {
+  color: var(--muted-foreground);
+}
+.quick-reactions .quick-reaction-edit:hover {
+  color: var(--foreground);
+}
+.quick-reactions .quick-reaction-edit svg {
+  width: 24px;
+  height: 24px;
+  stroke-width: 1.75;
+}
+.reaction-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+  gap: var(--space-2xs);
+}
+.reaction-sheet .reaction-option {
+  height: 48px;
+  padding: 0;
+  font-size: 1.5rem;
+  line-height: 1;
+  border: 1px solid transparent;
+}
+.reaction-sheet .reaction-option[data-state='on'] {
+  background: color-mix(in srgb, var(--color-link) 12%, var(--background));
+  border-color: var(--color-link);
+}
+.reaction-sheet .reaction-option[data-state='off']:not(:disabled) {
+  opacity: 0.72;
+}
+.reaction-custom-row {
+  display: flex;
+  gap: var(--space-xs);
+}
+.reaction-custom-row input {
+  height: 44px;
+  font-size: 1rem;
+}
+.reaction-custom-row button,
+.reaction-sheet .reaction-reset {
+  min-height: 44px;
+}
+.reaction-sheet .reaction-reset {
+  align-self: flex-start;
+  color: var(--color-link);
+}
