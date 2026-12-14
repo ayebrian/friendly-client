@@ -12,7 +12,8 @@ import {
 } from './ui/alert-dialog';
 
 /** One guard for router/history navigation, explicit cancellation and closing the tab. */
-export function useUnsavedChanges(dirty: boolean) {
+export function useUnsavedChanges(dirty: boolean, draft?: { saved: boolean; discard: () => void }) {
+  const saved = draft?.saved;
   const leaving = useRef(false);
   const [discardAction, setDiscardAction] = useState<(() => void) | null>(null);
   const blocker = useBlocker(
@@ -20,7 +21,7 @@ export function useUnsavedChanges(dirty: boolean) {
       dirty && !leaving.current && currentLocation.pathname !== nextLocation.pathname,
   );
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty || saved) return;
     const unload = (event: BeforeUnloadEvent) => {
       if (leaving.current) return;
       event.preventDefault();
@@ -28,7 +29,14 @@ export function useUnsavedChanges(dirty: boolean) {
     };
     window.addEventListener('beforeunload', unload);
     return () => window.removeEventListener('beforeunload', unload);
-  }, [dirty]);
+  }, [dirty, saved]);
+
+  const leave = () => {
+    leaving.current = true;
+    if (blocker.state === 'blocked') blocker.proceed();
+    else discardAction?.();
+    setDiscardAction(null);
+  };
 
   const stay = () => {
     setDiscardAction(null);
@@ -48,25 +56,37 @@ export function useUnsavedChanges(dirty: boolean) {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Discard unsaved changes?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {saved ? 'Keep this draft?' : 'Discard unsaved changes?'}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              Your changes have not been saved. Keep editing to avoid losing them.
+              {saved
+                ? 'You can finish it later in this browser.'
+                : 'Your changes have not been saved. Keep editing to avoid losing them.'}
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter>
+          <AlertDialogFooter className={saved ? 'sm:flex-col-reverse' : undefined}>
             <AlertDialogCancel>Keep editing</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               onClick={(event) => {
                 event.preventDefault();
-                leaving.current = true;
-                if (blocker.state === 'blocked') blocker.proceed();
-                else discardAction?.();
-                setDiscardAction(null);
+                draft?.discard();
+                leave();
               }}
             >
               Discard changes
             </AlertDialogAction>
+            {saved && (
+              <AlertDialogAction
+                onClick={(event) => {
+                  event.preventDefault();
+                  leave();
+                }}
+              >
+                Keep draft
+              </AlertDialogAction>
+            )}
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

@@ -23,6 +23,24 @@ const post = {
 const json = (body: unknown) => new Response(JSON.stringify(body));
 
 describe('Friendly 2026.4.1 Rich Text protocol', () => {
+  it('allows the exact Markdown limit and rejects excess post, reply, edit and private content before sending', async () => {
+    const fetcher = vi.fn<typeof fetch>(async () => json(post));
+    const gateway = createFriendlyGateway({ baseUrl: '/api', fetcher });
+    const full = '🙌'.repeat(5120);
+    await gateway.publish(full);
+    await expect(gateway.publish(full + 'a')).rejects.toMatchObject({ status: 400 });
+    await expect(gateway.publish(full + 'a', post)).rejects.toMatchObject({ status: 400 });
+    await expect(gateway.editPost(10, full + 'a')).rejects.toMatchObject({ status: 400 });
+    await expect(gateway.publish(full, undefined, undefined, [2])).rejects.toMatchObject({
+      status: 400,
+    });
+    const recipients = Array.from({ length: 12 }, (_, index) => index + 1);
+    const remaining = 10_240 - gateway.postOverhead(recipients.length, 0);
+    await gateway.publish('x'.repeat(remaining), undefined, undefined, recipients);
+    expect(JSON.parse(String(fetcher.mock.calls[1][1]?.body)).rich.markdown).toHaveLength(10_240);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
   it('reads rich posts throughout the feed, thread, paginated replies and both reply notifications', async () => {
     const fetcher = vi.fn<typeof fetch>(async (url) => {
       switch (String(url)) {

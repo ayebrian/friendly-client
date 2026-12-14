@@ -4,6 +4,7 @@ import { useLocation, useParams } from 'react-router';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import type { Post } from '../../domain/models';
 import { useRuntime } from '../../shared/runtime';
+import { replyDraftTime } from '../../shared/post-drafts';
 import { useOperation } from '../../shared/use-operation';
 import { ErrorNotice } from '../../shared/feedback';
 import { Button } from '../../shared/ui/button';
@@ -19,7 +20,7 @@ export function ThreadPage() {
 }
 
 function Thread() {
-  const { gateway } = useRuntime();
+  const { gateway, userId } = useRuntime();
   const client = useQueryClient();
   const { id, hash } = useParams();
   const state = useLocation().state as { accessHash?: string; reply?: boolean } | null;
@@ -32,7 +33,7 @@ function Thread() {
   const composer = useRef<PostComposerHandle>(null);
   // A Reply click from the feed arrives with this flag; open the editor once.
   const [autoReply] = useState(() => !!state?.reply);
-  const autoReplyDone = useRef(!autoReply);
+  const autoReplyDone = useRef(false);
   useEffect(() => {
     if (!editor) return;
     // Focus after the post menu has restored focus to its trigger.
@@ -86,8 +87,22 @@ function Thread() {
   useEffect(() => {
     if (autoReplyDone.current || !main?.post || editor) return;
     autoReplyDone.current = true;
-    setEditor({ mode: 'reply', post: main.post });
-  }, [main, editor]);
+    if (autoReply) {
+      setEditor({ mode: 'reply', post: main.post });
+    } else if (!state) {
+      // Reopen the most recent loaded reply draft without overriding explicit navigation.
+      const posts = [
+        main.post,
+        ...main.upstream,
+        ...main.replies.flatMap((branch) => branch.posts),
+      ];
+      const latest = posts
+        .filter((post) => !post.deleted)
+        .map((post) => ({ post, updated: replyDraftTime(userId, post.id) ?? 0 }))
+        .sort((a, b) => b.updated - a.updated)[0];
+      if (latest?.updated) setEditor({ mode: 'reply', post: latest.post });
+    }
+  }, [main, editor, userId, state, autoReply]);
   const rootPostId = (main?.upstream[0] ?? main?.post)?.id;
   const branches = [
     ...new Map(
@@ -115,6 +130,7 @@ function Thread() {
           busy={operation.isPending || composerBusy}
           replyTo={replyTo?.id === rootPostId ? undefined : replyTo}
           onReply={() => openEditor({ mode: 'reply', post })}
+          hasReplyDraft={!activeEditor && !!replyDraftTime(userId, post.id)}
           onEdit={() => openEditor({ mode: 'edit', post })}
           onDelete={async () => {
             await operation.mutateAsync({ mode: 'delete', post });
@@ -127,6 +143,7 @@ function Thread() {
             {activeEditor.mode === 'reply' && <ReplyReference post={post} targetId={anchorId} />}
             <PostComposer
               key={activeEditor.mode}
+              replyToId={activeEditor.mode === 'reply' ? post.id : undefined}
               ref={composer}
               initial={activeEditor.mode === 'edit' ? activeEditor.post.text : ''}
               entities={activeEditor.mode === 'edit' ? activeEditor.post.entities : undefined}

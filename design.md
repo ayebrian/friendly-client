@@ -61,6 +61,10 @@ Use the named spacing scale and layout tokens in `tokens.css`. Section breaks us
 Surfaces use the preset’s 10px base radius; controls use Mira’s smaller radius.
 Avatars remain circular. Desktop buttons are 32px and inputs 36px tall. Mobile
 buttons, tabs and inputs retain at least 44px touch targets.
+Nested panels use concentric radii with `R = r + d`, where `r` is the inner
+control radius and `d` is the inset to the panel edge. A 10px control inset 16px
+from the panel edge therefore sits in a 26px panel radius. Form submit buttons
+use the control radius with the existing default, outline or ghost treatment.
 Hover feedback lasts 150ms; focus rings appear immediately. Posts, reply editors,
 previews and attachments appear with a subtle 180ms fade and 4px movement.
 Keep the page shell and sticky columns still; existing posts remain mounted during

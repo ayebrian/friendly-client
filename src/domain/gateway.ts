@@ -25,6 +25,8 @@ export interface FriendlyGateway {
   uploadAvatar(file: File, preupload: boolean, signal?: AbortSignal): Promise<FileDescriptor>;
   uploadMedia(file: File, signal?: AbortSignal): Promise<FileDescriptor>;
   fileUrl(file: FileDescriptor): string;
+  /** Extra Markdown characters for private mentions and the shortest possible pending file URLs. */
+  postOverhead(recipientCount: number, pendingUploads: number): number;
   friends(signal?: AbortSignal): Promise<Person[]>;
   discover(signal?: AbortSignal): Promise<DiscoveryPerson[]>;
   requestFriend(id: number, accessHash: string, signal?: AbortSignal): Promise<void>;

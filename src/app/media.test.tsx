@@ -115,6 +115,41 @@ function beforeInput(element: HTMLElement, dataTransfer: DataTransfer) {
 }
 
 describe('media composing and publishing', () => {
+  it('counts uploaded URLs exactly, preserves a too-long draft and reuses the upload after shortening', async () => {
+    const hash = 'a'.repeat(256);
+    const fetcher = live({ upload: () => json({ id: 12345, accessHash: hash }) });
+    const user = userEvent.setup();
+    render(<App />);
+    const editor = await screen.findByLabelText('What is happening?');
+    const post = () => screen.getByRole('button', { name: 'Post' }) as HTMLButtonElement;
+    await user.upload(screen.getByLabelText('Choose media files'), image());
+    const caption = 'x'.repeat(
+      10_240 - `\n\n![photo.png](https://api.getfriend.ly/files/download/1/${hash})`.length,
+    );
+    editor.textContent = caption + 'z';
+    fireEvent.input(editor);
+    expect(post().disabled).toBe(false);
+    expect(screen.getByText('≈ 16 over limit')).toBeTruthy();
+    expect(uploads(fetcher)).toHaveLength(0);
+    editor.textContent = caption;
+    fireEvent.input(editor);
+    // The prospective URL is conservatively estimated; upload to know its exact length.
+    expect(post().disabled).toBe(false);
+    await user.click(post());
+    await screen.findByText('4 over limit');
+    expect(editor.textContent).toBe(caption);
+    expect(post().disabled).toBe(true);
+    expect(publications(fetcher)).toHaveLength(0);
+    editor.textContent = caption.slice(4);
+    fireEvent.input(editor);
+    await user.click(post());
+    await waitFor(() => expect(publications(fetcher)).toHaveLength(1));
+    expect(uploads(fetcher)).toHaveLength(1);
+    expect(JSON.parse(String(publications(fetcher)[0][1]?.body)).rich.markdown).toHaveLength(
+      10_240,
+    );
+  });
+
   it('publishes an image, video and audio without a caption, and reuses uploads after a failed publication', async () => {
     const fetcher = live({
       publish: (_text, index) =>

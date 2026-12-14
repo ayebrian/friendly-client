@@ -58,9 +58,11 @@ describe('feed, drafts and form recovery', () => {
     await user.click(screen.getByRole('button', { name: 'Keep editing' }));
     await waitFor(() => expect(location.pathname).toBe('/compose'));
     expect(input.textContent).toBe('Keep this browser-history draft');
+    // A native reload can now restore the saved draft without interrupting the user.
+    await screen.findByText('Draft saved');
     const unload = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(unload);
-    expect(unload.defaultPrevented).toBe(true);
+    expect(unload.defaultPrevented).toBe(false);
 
     await act(async () => history.back());
     await screen.findByRole('alertdialog');

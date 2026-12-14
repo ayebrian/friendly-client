@@ -32,6 +32,7 @@ import {
   sessionStore,
 } from '../infrastructure/session-storage';
 import { RuntimeContext } from '../shared/runtime';
+import { clearAccountDrafts } from '../shared/post-drafts';
 import { ApiError, errorMessage } from '../shared/errors';
 import { ErrorNotice } from '../shared/feedback';
 import { Button } from '../shared/ui/button';
@@ -77,6 +78,14 @@ type Session = { authorization: Authorization; pendingLogout: boolean };
 
 export function App() {
   const [session, setSession] = useState<Session | null>(() => sessionStore.read());
+  const accountId = session?.authorization.id;
+  const previousAccount = useRef(accountId);
+  useLayoutEffect(() => {
+    // Cover local sign-out, expiry and account changes coming from another tab.
+    const previous = previousAccount.current;
+    if (previous !== undefined && previous !== accountId) clearAccountDrafts(previous);
+    previousAccount.current = accountId;
+  }, [accountId]);
   const [restoring, setRestoring] = useState(() => !session && hasLegacySession());
   const [notice, setNotice] = useState('');
   const location = useLocation();

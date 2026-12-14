@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import type { FriendlyGateway } from '../domain/gateway';
+import { maxDescriptionLength } from '../domain/limits';
 import type { Person, ProfileInput } from '../domain/models';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -12,22 +13,24 @@ import { ErrorNotice } from './feedback';
 import { errorMessage } from './errors';
 import { safeExternalLink } from './links';
 import { useUnsavedChanges } from './use-unsaved';
+import { CharacterCount } from './character-count';
 
+// Kotlin and HTML maxlength both count UTF-16 units. Zod's string.max counts code points.
 export const profileSchema = z.object({
   nickname: z
     .string()
     .trim()
     .min(1, 'Enter your name.')
-    .max(256, 'Use no more than 256 characters.'),
+    .refine((value) => value.length <= 256, 'Use no more than 256 characters.'),
   description: z
     .string()
     .trim()
     .min(1, 'Tell us a little about yourself.')
-    .max(1024, 'Use no more than 1024 characters.'),
+    .refine((value) => value.length <= maxDescriptionLength, 'Use no more than 10,240 characters.'),
   socialLink: z
     .string()
     .trim()
-    .max(2048, 'This link is too long.')
+    .refine((value) => (safeExternalLink(value) ?? value).length <= 2048, 'This link is too long.')
     .refine(
       (v) => !v || !!safeExternalLink(v),
       'Enter a website link starting with http or https.',
@@ -205,12 +208,20 @@ export function ProfileForm({
             <Field key={name} data-invalid={!!form.formState.errors[name]}>
               <FieldLabel htmlFor={props.id}>{labels[name]}</FieldLabel>
               {name === 'description' ? (
-                <Textarea
-                  {...props}
-                  rows={4}
-                  maxLength={1024}
-                  placeholder="What are you interested in? Who would you like to meet?"
-                />
+                <>
+                  <Textarea
+                    {...props}
+                    rows={4}
+                    className="max-h-[42dvh] overflow-y-auto"
+                    maxLength={maxDescriptionLength}
+                    aria-describedby={`${props['aria-describedby']} ${prefix}-count`}
+                    placeholder="What are you interested in? Who would you like to meet?"
+                  />
+                  <CharacterCount
+                    id={`${prefix}-count`}
+                    remaining={maxDescriptionLength - form.watch('description').length}
+                  />
+                </>
               ) : (
                 <Input
                   {...props}

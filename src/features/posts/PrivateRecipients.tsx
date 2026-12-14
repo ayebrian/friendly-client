@@ -30,7 +30,7 @@ export function PrivateRecipients({
   error: string | null;
   retry: () => void;
 }) {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(value.length === 0);
   const [draft, setDraft] = useState(value);
   const [filter, setFilter] = useState('');
   const search = filter.trim().toLocaleLowerCase();
@@ -56,8 +56,14 @@ export function PrivateRecipients({
         }}
       >
         <DialogTrigger asChild>
-          <Button type="button" variant="ghost" disabled={disabled} className="recipient-trigger">
-            {value.length ? `Edit recipients (${value.length})` : 'Choose friends'}
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={disabled}
+            className="recipient-trigger"
+            aria-label={value.length ? `Edit recipients (${value.length})` : 'Choose friends'}
+          >
+            {value.length ? 'Edit' : 'Choose friends'}
             <ChevronRight aria-hidden="true" />
           </Button>
         </DialogTrigger>
