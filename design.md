@@ -52,14 +52,18 @@ paint uses the correct background even while app assets are still downloading.
 
 The wordmark, headings, controls and login introduction use Inter throughout, including Cyrillic content.
 The font is bundled locally with `@fontsource-variable/inter`, with bundled Cyrillic and Latin subsets and system fallbacks. No fonts require an external network request. Latin and Cyrillic are preloaded from the HTML head. All subsets use `font-display: optional` so slow or failed font requests retain a stable system fallback for that page rather than changing visible text later. Body and secondary text are 14px, section headings 18px, page titles 20px,
-and metadata 12px. Inputs stay 16px on mobile. Long prose stays
-within 65ch.
+and metadata 12px. Buttons, links that act as buttons, menu items, form labels,
+field messages and dialog text are 14px. Only metadata stays at 12px: times,
+counters, tab labels, draft and footer notes. Inputs stay 16px on mobile. Long prose
+stays within 65ch.
 
 ## Spacing and motion
 
 Use the named spacing scale and layout tokens in `tokens.css`. Section breaks use
 20px before the divider and 16px after it; related elements use 4–12px.
-Surfaces use the preset’s 10px base radius; controls use Mira’s smaller radius.
+Surfaces and controls share one 10px radius, `--radius-control`: every button size,
+input, textarea, toggle and toggle group uses it. The compact feed editor is an
+underline field with no radius in any state, so focus only fades the line.
 Avatars remain circular. Desktop buttons are 32px and inputs 36px tall. Mobile
 buttons, tabs and inputs retain at least 44px touch targets.
 Nested panels use concentric radii with `R = r + d`, where `r` is the inner
