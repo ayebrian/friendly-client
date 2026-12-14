@@ -11,16 +11,20 @@ import {
   AlertDialogAction,
 } from './ui/alert-dialog';
 
-/** One guard for router/history navigation, explicit cancellation and closing the tab. */
-export function useUnsavedChanges(dirty: boolean) {
+/**
+ * One guard for router/history navigation, explicit cancellation and closing the tab.
+ * A draft saved in this browser needs no guard: the editor offers its own Discard.
+ */
+export function useUnsavedChanges(dirty: boolean, draft?: { saved: boolean; discard: () => void }) {
+  const unsaved = dirty && !draft?.saved;
   const leaving = useRef(false);
   const [discardAction, setDiscardAction] = useState<(() => void) | null>(null);
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
-      dirty && !leaving.current && currentLocation.pathname !== nextLocation.pathname,
+      unsaved && !leaving.current && currentLocation.pathname !== nextLocation.pathname,
   );
   useEffect(() => {
-    if (!dirty) return;
+    if (!unsaved) return;
     const unload = (event: BeforeUnloadEvent) => {
       if (leaving.current) return;
       event.preventDefault();
@@ -28,7 +32,7 @@ export function useUnsavedChanges(dirty: boolean) {
     };
     window.addEventListener('beforeunload', unload);
     return () => window.removeEventListener('beforeunload', unload);
-  }, [dirty]);
+  }, [unsaved]);
 
   const stay = () => {
     setDiscardAction(null);
@@ -36,7 +40,7 @@ export function useUnsavedChanges(dirty: boolean) {
   };
   return {
     confirmDiscard(action: () => void) {
-      if (dirty) setDiscardAction(() => action);
+      if (unsaved) setDiscardAction(() => action);
       else action();
     },
     confirmation: (
@@ -59,6 +63,8 @@ export function useUnsavedChanges(dirty: boolean) {
               variant="destructive"
               onClick={(event) => {
                 event.preventDefault();
+                // A failed save may have left an older revision behind.
+                draft?.discard();
                 leaving.current = true;
                 if (blocker.state === 'blocked') blocker.proceed();
                 else discardAction?.();

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { FriendlyGateway } from '../domain/gateway';
+import { maxPostEntities, maxPostLength } from '../domain/limits';
 import type { ActivityEvent, Person, Post, ReplyBranch, RichEntities } from '../domain/models';
 import { ApiError } from '../shared/errors';
 import { richEntityIds } from '../shared/rich-text';
@@ -143,9 +144,25 @@ function mapPost(value: unknown): Post {
   };
 }
 
+function recipientPrefix(count: number) {
+  if (!count) return '';
+  return (
+    Array.from({ length: count }, (_, index) => `![](friendly://entity?id=${index})`).join(' ') +
+    '\n\n'
+  );
+}
+
+function checkPostLimits(markdown: string, entityCount = 0) {
+  if (markdown.length > maxPostLength)
+    throw new ApiError(400, 'Shorten the post to 10,240 characters including media and mentions.');
+  if (entityCount > maxPostEntities) throw new ApiError(400, 'Use up to 1,000 mentions per post.');
+}
+
 function richPayload(markdown: string, entities: RichEntities = {}) {
   const payload: Record<string, { type: 'mention'; userId: number }> = {};
-  for (const id of richEntityIds(markdown)) {
+  const ids = richEntityIds(markdown);
+  checkPostLimits(markdown, ids.size);
+  for (const id of ids) {
     const entity = entities[id];
     if (!entity || entity.type !== 'mention')
       throw new ApiError(
@@ -181,6 +198,7 @@ export interface FriendlyGatewayOptions extends HttpOptions {
 
 export function createFriendlyGateway(options: FriendlyGatewayOptions): FriendlyGateway {
   const request = createHttp(options);
+  const downloadBase = `${(options.mediaBaseUrl ?? options.baseUrl).replace(/\/$/, '')}/files/download/`;
   return {
     async logout(signal) {
       await request('/auth/logout', { method: 'POST', keepalive: true, signal });
@@ -217,8 +235,15 @@ export function createFriendlyGateway(options: FriendlyGatewayOptions): Friendly
       );
     },
     fileUrl(file) {
-      const base = options.mediaBaseUrl ?? options.baseUrl;
-      return `${base.replace(/\/$/, '')}/files/download/${file.id}/${part(file.accessHash)}`;
+      return `${downloadBase}${file.id}/${part(file.accessHash)}`;
+    },
+    postOverhead(recipientCount, pendingUploads) {
+      // FileAccessHash.Length is 256 URL-safe characters. Reserve the longest safe ID
+      // before upload so the disabled state cannot undercount by a few digits.
+      return (
+        recipientPrefix(recipientCount).length +
+        pendingUploads * (downloadBase.length + '9007199254740991/'.length + 256)
+      );
     },
     async uploadMedia(file, signal) {
       const body = new FormData();
@@ -341,15 +366,16 @@ export function createFriendlyGateway(options: FriendlyGatewayOptions): Friendly
           recipients.some((id) => !Number.isSafeInteger(id) || id <= 0)
         )
           throw new ApiError(400, 'Choose at least one friend for a new private post.');
+        const markdown = recipientPrefix(recipients.length) + text;
+        checkPostLimits(markdown, recipients.length);
         if (richEntityIds(text).size)
           throw new ApiError(400, 'Use the recipient list to choose who can see this post.');
         const mentions = recipients.map(
           (userId, index) => [index, { type: 'mention' as const, userId }] as const,
         );
-        const markers = mentions.map(([index]) => `![](friendly://entity?id=${index})`).join(' ');
         audience = {
           private: true,
-          rich: { markdown: `${markers}\n\n${text}`, entities: Object.fromEntries(mentions) },
+          rich: { markdown, entities: Object.fromEntries(mentions) },
         };
       }
       return parse(
