@@ -1882,6 +1882,12 @@ html body[data-scroll-locked] {
     padding: 0;
     flex-direction: row;
   }
+  .sidebar .wordmark {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: 22px;
+  }
   .sidebar nav {
     position: fixed;
     bottom: 0;
