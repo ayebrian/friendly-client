@@ -1,7 +1,15 @@
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useEffect, useId, useImperativeHandle, useRef, useState, type Ref } from 'react';
+import {
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type Ref,
+} from 'react';
 import { X } from 'lucide-react';
 import { toast } from 'sonner';
 import type { FileDescriptor, RichEntities } from '../../domain/models';
@@ -25,7 +33,19 @@ import { MediaTextEditor } from '../../shared/media-text-editor';
 import { readClipboardMedia } from '../../shared/media-transfer';
 import { maxAttachments, mediaAccept, mediaFile, mediaMarkup } from './media';
 import { PrivateRecipients } from './PrivateRecipients';
+import { QuickReactions } from './QuickReactions';
 import { usePrivateAudience, type Recipient } from './use-private-audience';
+
+/** Ctrl+Enter, or Cmd+Enter on macOS. Plain Enter keeps inserting a line break. */
+function isSubmitShortcut(event: KeyboardEvent<HTMLElement>) {
+  return (
+    event.key === 'Enter' &&
+    (event.ctrlKey || event.metaKey) &&
+    !event.altKey &&
+    !event.shiftKey &&
+    !event.nativeEvent.isComposing
+  );
+}
 
 type Attachment = { id: number; file: File; preview: string; uploaded?: FileDescriptor };
 const joinPost = (text: string, snippets: string[]) =>
@@ -44,6 +64,7 @@ export function PostComposer({
   compact = false,
   allowPrivate = false,
   replyToId,
+  quickReactions,
 }: {
   initial?: string;
   entities?: RichEntities;
@@ -56,6 +77,8 @@ export function PostComposer({
   compact?: boolean;
   allowPrivate?: boolean;
   replyToId?: number;
+  /** Replies send an emoji as the whole reply when nothing else is written; edits insert it. */
+  quickReactions?: 'reply' | 'edit';
 }) {
   const { gateway, userId } = useRuntime();
   // Edits of existing posts must never replace a new post or reply draft.
@@ -190,6 +213,7 @@ export function PostComposer({
     onBusyChange?.(pending);
     return () => onBusyChange?.(false);
   }, [pending, onBusyChange]);
+  const submitBlocked = blocked || (pendingUploads === 0 && remaining < 0) || restore !== 'ready';
   const dirty = form.formState.isDirty || !!attachments.length;
   const guard = useUnsavedChanges(
     dirty && !pending,
@@ -202,6 +226,53 @@ export function PostComposer({
   useImperativeHandle(ref, () => ({ confirmDiscard: guard.confirmDiscard }), [
     guard.confirmDiscard,
   ]);
+
+  async function submit({
+    text,
+    privatePost,
+    recipients,
+  }: {
+    text: string;
+    privatePost: boolean;
+    recipients: Recipient[];
+  }) {
+    if (pending || submitBlocked) return;
+    setError('');
+    try {
+      await send.mutateAsync({
+        text,
+        files: currentAttachments.current,
+        recipients: allowPrivate && privatePost ? recipients : undefined,
+      });
+      if (lifetime.current.signal.aborted) return;
+      resetComposer();
+    } catch (err) {
+      if (!lifetime.current.signal.aborted) setError(errorMessage(err));
+    } finally {
+      if (!lifetime.current.signal.aborted) setUploading(null);
+    }
+  }
+
+  // Like the official web client: an empty reply becomes the emoji itself, a reaction.
+  const reactionSends = quickReactions === 'reply' && !text.trim() && !attachments.length;
+  function pickReaction(emoji: string) {
+    if (pending) return;
+    if (reactionSends) {
+      void submit({ text: emoji, privatePost: false, recipients: [] });
+      return;
+    }
+    const editor = document.getElementById(`${prefix}-text`);
+    const selection = window.getSelection();
+    if (
+      editor &&
+      selection?.rangeCount &&
+      editor.contains(selection.anchorNode) &&
+      document.execCommand?.('insertText', false, emoji)
+    )
+      return;
+    form.setValue('text', form.getValues('text') + emoji, { shouldDirty: true });
+    form.clearErrors('text');
+  }
 
   function createAttachment(file: File): Attachment {
     const preview = URL.createObjectURL(file);
@@ -260,24 +331,15 @@ export function PostComposer({
       <form
         className={`composer${compact ? ' composer-compact' : ''}`}
         noValidate
-        onSubmit={form.handleSubmit(async ({ text, privatePost, recipients }) => {
-          if (pending || blocked || (pendingUploads === 0 && remaining < 0) || restore !== 'ready')
-            return;
-          setError('');
-          try {
-            await send.mutateAsync({
-              text,
-              files: currentAttachments.current,
-              recipients: allowPrivate && privatePost ? recipients : undefined,
-            });
-            if (lifetime.current.signal.aborted) return;
-            resetComposer();
-          } catch (err) {
-            if (!lifetime.current.signal.aborted) setError(errorMessage(err));
-          } finally {
-            if (!lifetime.current.signal.aborted) setUploading(null);
-          }
-        })}
+        onKeyDown={(event) => {
+          if (!isSubmitShortcut(event)) return;
+          // Portaled menus bubble through React but are not part of this form.
+          if (!event.currentTarget.contains(event.target as Node)) return;
+          // Never turn the shortcut into a line break, even while sending is blocked.
+          event.preventDefault();
+          if (!pending && !submitBlocked) event.currentTarget.requestSubmit();
+        }}
+        onSubmit={form.handleSubmit(submit)}
       >
         <Field data-invalid={!!form.formState.errors.text || remaining < 0}>
           <FieldLabel
@@ -458,7 +520,7 @@ export function PostComposer({
         <ComposerToolbar
           pending={pending}
           uploading={uploading !== null}
-          blocked={blocked || (pendingUploads === 0 && remaining < 0) || restore !== 'ready'}
+          blocked={submitBlocked}
           privatePost={privatePost}
           submitLabel={submitLabel}
           preview={preview}
@@ -498,6 +560,13 @@ export function PostComposer({
             }
           }}
         />
+        {quickReactions && (
+          <QuickReactions
+            action={reactionSends ? 'send' : 'insert'}
+            disabled={pending || restore !== 'ready'}
+            onPick={pickReaction}
+          />
+        )}
         {saved && <DraftStatus saved={saved} pending={pending} onDiscard={resetComposer} />}
       </form>
       {guard.confirmation}
