@@ -8,7 +8,7 @@ import type { Element, Root } from 'hast';
 import { ImageThumbnail, MediaContent } from './media-content';
 import { Link } from 'react-router';
 import { ArrowUpRight } from 'lucide-react';
-import type { RichEntities } from '../domain/models';
+import type { Post, RichEntities } from '../domain/models';
 import { rehypeRichEntities } from './rich-text';
 
 const sanitizeSchema = {
@@ -81,6 +81,19 @@ export function MarkdownExcerpt({ text, entities }: { text: string; entities?: R
     >
       {text}
     </ReactMarkdown>
+  );
+}
+
+/** A post's first lines with its first photo, for previews that are not the post itself. */
+export function PostExcerpt({ post, className }: { post: Post; className?: string }) {
+  return (
+    <div className={['post-excerpt', className].filter(Boolean).join(' ')}>
+      {post.deleted ? (
+        <div className="reply-excerpt">Post deleted</div>
+      ) : (
+        <MarkdownExcerpt text={post.text} entities={post.entities} />
+      )}
+    </div>
   );
 }
 
