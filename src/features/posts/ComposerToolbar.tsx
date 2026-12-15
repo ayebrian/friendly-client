@@ -124,6 +124,7 @@ export function ComposerToolbar({
         type="submit"
         className="composer-submit"
         aria-label={action}
+        aria-keyshortcuts="Control+Enter Meta+Enter"
         disabled={pending || blocked}
       >
         {pending ? (

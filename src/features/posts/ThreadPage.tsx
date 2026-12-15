@@ -182,6 +182,7 @@ function Thread() {
             <PostComposer
               key={activeEditor.mode}
               replyToId={activeEditor.mode === 'reply' ? post.id : undefined}
+              quickReactions={activeEditor.mode}
               ref={composer}
               initial={activeEditor.mode === 'edit' ? activeEditor.post.text : ''}
               entities={activeEditor.mode === 'edit' ? activeEditor.post.entities : undefined}

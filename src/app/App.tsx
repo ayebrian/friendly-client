@@ -33,6 +33,10 @@ import {
 } from '../infrastructure/session-storage';
 import { RuntimeContext } from '../shared/runtime';
 import { clearAccountDrafts, keepOnlyAccountDrafts } from '../shared/post-drafts';
+import {
+  clearAccountQuickReactions,
+  keepOnlyAccountQuickReactions,
+} from '../shared/quick-reactions';
 import { ApiError, errorMessage } from '../shared/errors';
 import { ErrorNotice } from '../shared/feedback';
 import { Button } from '../shared/ui/button';
@@ -81,7 +85,9 @@ export function App() {
   const accountId = session?.authorization.id;
   useLayoutEffect(() => {
     // Covers sign-in here and in another tab. Expiry alone keeps drafts for this account.
-    if (accountId !== undefined) keepOnlyAccountDrafts(accountId);
+    if (accountId === undefined) return;
+    keepOnlyAccountDrafts(accountId);
+    keepOnlyAccountQuickReactions(accountId);
   }, [accountId]);
   const [restoring, setRestoring] = useState(() => !session && hasLegacySession());
   const [notice, setNotice] = useState('');
@@ -102,6 +108,7 @@ export function App() {
       },
       logout(value: Authorization) {
         clearAccountDrafts(value.id);
+        clearAccountQuickReactions(value.id);
         end(value, '');
       },
       expire(value: Authorization) {
