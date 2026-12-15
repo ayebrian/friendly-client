@@ -3,5 +3,7 @@ import vite from './vite.config.ts';
 
 export default mergeConfig(
   vite,
-  defineConfig({ test: { include: ['src/**/*.test.{ts,tsx}', 'bff/**/*.test.ts'] } }),
+  defineConfig({
+    test: { include: ['src/**/*.test.{ts,tsx}', 'bff/**/*.test.ts', 'scripts/**/*.test.ts'] },
+  }),
 );

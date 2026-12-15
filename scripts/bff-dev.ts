@@ -31,29 +31,39 @@ export function bffDevServer(): Plugin {
   };
 }
 
+/**
+ * The Fetch request the BFF sees for a dev-server request. Vite serves HTTPS over HTTP/2:
+ * there the host arrives as ":authority" with other pseudo-headers Fetch rejects, and the
+ * URL must keep https so the BFF's origin check matches the page.
+ */
+export function devRequest(request: IncomingMessage, signal?: AbortSignal) {
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(request.headers)) {
+    if (value === undefined || name.startsWith(':')) continue;
+    for (const item of Array.isArray(value) ? value : [value]) headers.append(name, item);
+  }
+  const scheme = 'encrypted' in request.socket && request.socket.encrypted ? 'https' : 'http';
+  const host = request.headers.host ?? request.headers[':authority'] ?? '127.0.0.1';
+  const method = request.method ?? 'GET';
+  return new Request(`${scheme}://${host}${request.url}`, {
+    method,
+    headers,
+    body: ['GET', 'HEAD'].includes(method) ? null : (Readable.toWeb(request) as ReadableStream),
+    signal,
+    duplex: 'half',
+  } as RequestInit);
+}
+
 async function serve(
   request: IncomingMessage,
   response: ServerResponse,
   upstream: string | undefined,
 ) {
-  const headers = new Headers();
-  for (const [name, value] of Object.entries(request.headers)) {
-    if (value === undefined) continue;
-    for (const item of Array.isArray(value) ? value : [value]) headers.append(name, item);
-  }
-  const method = request.method ?? 'GET';
   const abort = new AbortController();
   response.on('close', () => abort.abort());
-  const result = await handleApiRequest(
-    new Request(`http://${request.headers.host ?? '127.0.0.1'}${request.url}`, {
-      method,
-      headers,
-      body: ['GET', 'HEAD'].includes(method) ? null : (Readable.toWeb(request) as ReadableStream),
-      signal: abort.signal,
-      duplex: 'half',
-    } as RequestInit),
-    { FRIENDLY_API_ORIGIN: upstream },
-  );
+  const result = await handleApiRequest(devRequest(request, abort.signal), {
+    FRIENDLY_API_ORIGIN: upstream,
+  });
   response.statusCode = result.status;
   result.headers.forEach((value, name) => {
     if (name !== 'set-cookie') response.setHeader(name, value);
