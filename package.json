@@ -26,6 +26,7 @@
     "class-variance-authority": "^0.7.1",
     "cn": "^0.4.0",
     "firebase": "^12.19.0",
+    "gemoji": "^8.1.0",
     "idb": "^7.1.1",
     "lucide-react": "^1.47.0",
     "radix-ui": "^1.6.7",

@@ -2559,6 +2559,23 @@ html body[data-scroll-locked] {
   height: 24px;
   stroke-width: 1.75;
 }
+/* Eight columns fit the set on a desktop screen. When a short screen still cannot hold it,
+   only the emoji scroll: Cancel, Save and the field stay in place. */
+.reaction-sheet {
+  max-height: calc(100dvh - 2 * var(--space-md));
+  overflow-y: hidden;
+}
+.reaction-sheet > * {
+  flex-shrink: 0;
+}
+.reaction-sheet > .reaction-grid {
+  flex-shrink: 1;
+  min-height: 104px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px;
+  margin: -2px;
+}
 .reaction-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
