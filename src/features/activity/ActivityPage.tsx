@@ -23,14 +23,22 @@ import { useActivity } from './ActivityProvider';
 import { personPath, postPath } from '../../shared/links';
 import { PersonLink } from '../../shared/people';
 import { PrivatePostIndicator } from '../../shared/private-post-indicator';
-import type { ActivityEvent, Person } from '../../domain/models';
-import { richTextExcerpt } from '../../shared/rich-text';
+import type { ActivityEvent, Person, Post } from '../../domain/models';
+import { PostExcerpt } from '../../shared/markdown';
+import { singleNewReply } from './service';
 
 interface EventView {
-  /** Bold text shown before the action, for events where the person is not the one acting. */
-  lead?: string;
+  /** Whose avatar the row shows. */
   actor?: Person;
+  /** The bold start of the title: a person, or a phrase when no one person acted. */
+  subject: Person | string;
   action: string;
+  /** A person named after the action, such as the author of the thread. */
+  target?: Person;
+  /** The post the event is about, shown with its first photo. */
+  post?: Post;
+  /** Context that is not new, such as the thread new replies went to. */
+  quote?: Post;
   text?: string;
   isPrivate?: boolean;
   link?: { to: string; label: string; unreadId?: number | null };
@@ -44,34 +52,52 @@ function eventView(item: ActivityEvent): EventView {
     case 'reply':
       return {
         actor: item.post.owner,
+        subject: item.post.owner,
         action: 'replied to your post',
         isPrivate: item.post.isPrivate,
-        text: richTextExcerpt(item.post.text, item.post.entities),
+        post: item.post,
         link: { to: postPath(item.post), label: 'Open reply' },
         icon: MessageCircle,
         tone: 'reply',
       };
-    case 'indirectReplies':
-      return {
-        lead: 'New replies',
-        actor: item.post.owner,
-        action: 'in a thread by',
-        isPrivate: item.post.isPrivate || item.commonDenominator.isPrivate,
-        text: richTextExcerpt(item.post.text, item.post.entities),
-        link: {
-          to: postPath(item.commonDenominator),
-          label: 'Open replies',
-          unreadId: item.commonDenominator.newUnreadId,
-        },
-        icon: MessagesSquare,
-        tone: 'reply',
-      };
+    case 'indirectReplies': {
+      const reply = singleNewReply(item);
+      const isPrivate = item.post.isPrivate || item.commonDenominator.isPrivate;
+      return reply
+        ? {
+            actor: reply.owner,
+            subject: reply.owner,
+            action: 'replied in a thread by',
+            target: item.post.owner,
+            isPrivate,
+            post: reply,
+            link: { to: postPath(reply), label: 'Open reply' },
+            icon: MessagesSquare,
+            tone: 'reply',
+          }
+        : {
+            actor: item.post.owner,
+            subject: 'New replies',
+            action: 'in a thread by',
+            target: item.post.owner,
+            isPrivate,
+            quote: item.post,
+            link: {
+              to: postPath(item.commonDenominator),
+              label: 'Open replies',
+              unreadId: item.commonDenominator.newUnreadId,
+            },
+            icon: MessagesSquare,
+            tone: 'reply',
+          };
+    }
     case 'mention':
       return {
         actor: item.post.owner,
+        subject: item.post.owner,
         action: 'mentioned you in a post',
         isPrivate: item.post.isPrivate,
-        text: richTextExcerpt(item.post.text, item.post.entities),
+        post: item.post,
         link: { to: postPath(item.post), label: 'Open post' },
         icon: AtSign,
         tone: 'mention',
@@ -79,6 +105,7 @@ function eventView(item: ActivityEvent): EventView {
     case 'friendRequest':
       return {
         actor: item.from,
+        subject: item.from,
         action: item.isMutual ? 'accepted your friend request' : 'sent you a friend request',
         text: item.isMutual ? 'You are friends now.' : undefined,
         link: item.from.accessHash
@@ -92,6 +119,7 @@ function eventView(item: ActivityEvent): EventView {
       };
     case 'unknown':
       return {
+        subject: 'Friendly',
         action: 'new activity',
         text: 'This activity is not supported by the app yet.',
         icon: Bell,
@@ -175,11 +203,16 @@ export function ActivityPage() {
                 </span>
                 <div className="event-body">
                   <div className="event-title">
-                    {view.lead && <strong>{view.lead}</strong>}
-                    {view.lead && <span>{view.action}</span>}
-                    {view.actor ? <PersonLink person={view.actor} /> : <strong>Friendly</strong>}
-                    {!view.lead && <span>{view.action}</span>}
+                    {typeof view.subject === 'string' ? (
+                      <strong>{view.subject}</strong>
+                    ) : (
+                      <PersonLink person={view.subject} />
+                    )}
+                    <span>{view.action}</span>
+                    {view.target && <PersonLink person={view.target} />}
                   </div>
+                  {view.post && <PostExcerpt post={view.post} className="event-text" />}
+                  {view.quote && <PostExcerpt post={view.quote} className="event-quote" />}
                   {view.text !== undefined && <p className="event-text">{view.text}</p>}
                   <div className="event-meta">
                     {view.isPrivate && <PrivatePostIndicator />}

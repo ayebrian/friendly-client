@@ -43,6 +43,7 @@ import { Button } from '../shared/ui/button';
 import { Badge } from '../shared/ui/badge';
 import { TooltipProvider } from '../shared/ui/tooltip';
 import { Toaster } from '../shared/ui/sonner';
+import { PostExcerpt } from '../shared/markdown';
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -380,7 +381,7 @@ function Shell({
   logout: () => Promise<void>;
   logoutError: string;
 }) {
-  const { query, announcement, dismissAnnouncement, mutationError } = useActivity();
+  const { query, read, announcement, dismissAnnouncement, mutationError } = useActivity();
   const navigate = useNavigate();
   const location = useLocation();
   const { pathname } = location;
@@ -396,14 +397,21 @@ function Shell({
   }, [label, showBadge]);
   useEffect(() => {
     if (!announcement) return;
-    const { title, description } = activitySummary(announcement);
+    const { title, post, description, to } = activitySummary(announcement);
     toast.info(title, {
       id: `activity-${announcement.id}`,
-      description,
-      action: { label: 'View', onClick: () => void navigate('/activity') },
+      description: post ? <PostExcerpt post={post} className="toast-excerpt" /> : description,
+      action: {
+        label: 'Open',
+        onClick: () => {
+          // Opening the post itself skips the notifications page, which would mark it read.
+          if (to !== '/activity') void read([announcement.id]);
+          void navigate(to);
+        },
+      },
     });
     dismissAnnouncement();
-  }, [announcement, navigate, dismissAnnouncement]);
+  }, [announcement, navigate, dismissAnnouncement, read]);
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main-content">

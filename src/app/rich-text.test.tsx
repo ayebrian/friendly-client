@@ -109,7 +109,11 @@ describe('Rich Text rendering and app workflows', () => {
     const actions = userEvent.setup();
     renderApp(<App />);
     await screen.findByText('replied to your post');
-    expect(screen.getByText(`Hello world @${mention.nickname}`)).toBeTruthy();
+    expect([...document.querySelectorAll('.event-text')].map((node) => node.textContent)).toContain(
+      `Hello world @${mention.nickname}`,
+    );
+    // A mention inside a preview is text, not a second link in the notification row.
+    expect(document.querySelector('.event-text a')).toBeNull();
     expect(screen.queryByText('This activity is not supported by the app yet.')).toBeNull();
     await actions.click(screen.getByRole('link', { name: 'Home' }));
     await screen.findByRole('link', { name: `@${mention.nickname}` });

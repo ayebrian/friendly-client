@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import { renderFixtureApp, renderApp as render, apiPath } from './render-app.test-utils';
 import userEvent from '@testing-library/user-event';
 import { App } from './App';
@@ -57,6 +57,30 @@ const mentionPost = {
   },
 };
 const mentionEvent = { ...event, type: 'mention', id: 2, post: mentionPost };
+const vera = { ...owner, id: 33, nickname: 'Vera', accessHash: 'vera-hash' };
+const gleb = { ...owner, id: 34, nickname: 'Gleb', accessHash: 'gleb-hash' };
+/** One unread reply: Friendly sends that reply as the common denominator. */
+const singleReplyEvent = {
+  ...event,
+  type: 'indirect_replies',
+  id: 3,
+  post: {
+    id: 120,
+    accessHash: 'root-hash',
+    text: 'Who is up for a hike on Saturday?',
+    owner: vera,
+    instant: event.instant,
+    newUnreadId: 125,
+  },
+  commonDenominator: {
+    id: 125,
+    accessHash: 'photo-hash',
+    text: '![](https://example.test/tent.jpg)',
+    owner: gleb,
+    instant: event.instant,
+    newUnreadId: null,
+  },
+};
 
 describe('session and notification integration', () => {
   it('revokes the server token before clearing the local session on sign out', async () => {
@@ -336,6 +360,27 @@ describe('session and notification integration', () => {
     expect(href('Open reply')).toBe('/post/110/reply-hash');
     await waitFor(() => expect(document.title).toBe('(3) Friendly'));
   });
+  it('names the author of the one new reply in a followed thread and shows its photo', async () => {
+    localStorage.setItem('friendly.session.v2', JSON.stringify(auth));
+    history.replaceState(null, '', '/activity');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(async (url) => {
+        if (apiPath(url) === '/activity/list')
+          return Response.json({ data: [{ ...singleReplyEvent, isRead: true }], nextId: null });
+        throw new Error(`Unexpected endpoint: ${apiPath(url)}`);
+      }),
+    );
+    render(<App />);
+    const row = (await screen.findByText('replied in a thread by')).closest('li')!;
+    expect(row.querySelector('.event-title')?.textContent).toBe('Glebreplied in a thread byVera');
+    expect(within(row).getByRole('img', { name: /Photo/ })).toBeTruthy();
+    expect(row.textContent).not.toContain('[Image]');
+    expect(row.textContent).not.toContain('hike');
+    expect(within(row).getByRole('link', { name: 'Open reply' }).getAttribute('href')).toBe(
+      '/post/125/photo-hash',
+    );
+  });
   it('renders a Rich Text mention, reads it on opening the page and opens its post', async () => {
     localStorage.setItem('friendly.session.v2', JSON.stringify(auth));
     history.replaceState(null, '', '/activity');
@@ -365,7 +410,7 @@ describe('session and notification integration', () => {
     render(<App />);
 
     expect(await screen.findByText('mentioned you in a post')).toBeTruthy();
-    expect(screen.getByText('Hi @Alex, join us!')).toBeTruthy();
+    expect(document.querySelector('.event-text')?.textContent).toBe('Hi @Alex, join us!');
     expect(screen.getByRole('link', { name: 'Vera' }).getAttribute('href')).toBe(
       '/people/2/vera-hash',
     );
@@ -423,11 +468,12 @@ describe('session and notification integration', () => {
     await waitFor(() => expect(document.title).toBe('Friendly'));
   });
   it.each([
-    ['New reply', { ...event, id: 2 }],
-    ['You were mentioned', mentionEvent],
+    ['Тестовый автор replied to your post', { ...event, id: 2 }],
+    ['Vera mentioned you', mentionEvent],
+    ['Gleb replied in a thread by Vera', singleReplyEvent],
   ])('announces "%s" on a different page without enabling push', async (title, freshEvent) => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-    let events: (typeof event | typeof mentionEvent)[] = [event];
+    let events: object[] = [event];
     localStorage.setItem('friendly.session.v2', JSON.stringify(auth));
     history.replaceState(null, '', '/profile');
     vi.stubGlobal(

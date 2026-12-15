@@ -1505,6 +1505,35 @@ html body[data-scroll-locked] {
   width: 18px;
   height: 18px;
 }
+/* Previews outside a thread: the photo leads, so a photo-only post is not an empty line. */
+.post-excerpt {
+  display: grid;
+  white-space: normal;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  min-width: 0;
+}
+.post-excerpt .reply-excerpt {
+  grid-area: 1 / 2;
+}
+.post-excerpt .reply-thumbnail {
+  grid-area: 1 / 1;
+  margin-inline: 0 var(--space-sm);
+}
+.post-excerpt .reply-excerpt:empty {
+  display: none;
+}
+.event-quote {
+  margin: 0 0 6px;
+  padding-inline-start: var(--space-sm);
+  border-left: 2px solid var(--border);
+}
+.event-quote .reply-excerpt {
+  color: var(--muted-foreground);
+}
+.toast-excerpt {
+  margin-top: var(--space-2xs);
+}
 .deleted-post .post-content {
   grid-column: 2;
 }

@@ -1,7 +1,7 @@
 import type { FriendlyGateway } from '../../domain/gateway';
-import type { ActivityEvent, ActivitySnapshot } from '../../domain/models';
+import type { ActivityEvent, ActivitySnapshot, Person, Post } from '../../domain/models';
 import { ApiError } from '../../shared/errors';
-import { richTextExcerpt } from '../../shared/rich-text';
+import { personPath, postPath } from '../../shared/links';
 
 /** No count endpoint exists: count is exact only after exhausting pagination. */
 export async function loadActivity(
@@ -25,31 +25,63 @@ export async function loadActivity(
   return { items: [...events.values()], complete: false };
 }
 
-/** Short title and description of an event for in-app announcements. */
-export function activitySummary(event: ActivityEvent): { title: string; description: string } {
-  const excerpt = (text: string) => text.slice(0, 90);
+/**
+ * The one new reply behind an indirectReplies event. Friendly points `commonDenominator` at the
+ * reply itself when a single reply is unread; an ancestor of several unread replies still has
+ * unread descendants, and a thread that was read points back at its root.
+ */
+export function singleNewReply(
+  event: Extract<ActivityEvent, { kind: 'indirectReplies' }>,
+): Post | undefined {
+  const reply = event.commonDenominator;
+  return reply.id !== event.post.id && reply.newUnreadId === null && !reply.deleted
+    ? reply
+    : undefined;
+}
+
+const nickname = (person: Person) => person.nickname || 'Member';
+
+/** Title, post preview and destination of an event for in-app announcements. */
+export function activitySummary(event: ActivityEvent): {
+  title: string;
+  post?: Post;
+  description?: string;
+  to: string;
+} {
   switch (event.kind) {
     case 'reply':
       return {
-        title: 'New reply',
-        description: `${event.post.owner.nickname || 'Member'}: ${excerpt(richTextExcerpt(event.post.text, event.post.entities))}`,
+        title: `${nickname(event.post.owner)} replied to your post`,
+        post: event.post,
+        to: postPath(event.post),
       };
-    case 'indirectReplies':
-      return {
-        title: 'New replies in a thread you follow',
-        description: excerpt(richTextExcerpt(event.post.text, event.post.entities)),
-      };
+    case 'indirectReplies': {
+      const reply = singleNewReply(event);
+      const thread = `a thread by ${nickname(event.post.owner)}`;
+      return reply
+        ? {
+            title: `${nickname(reply.owner)} replied in ${thread}`,
+            post: reply,
+            to: postPath(reply),
+          }
+        : { title: `New replies in ${thread}`, to: postPath(event.commonDenominator) };
+    }
     case 'mention':
       return {
-        title: 'You were mentioned',
-        description: `${event.post.owner.nickname || 'Member'}: ${excerpt(richTextExcerpt(event.post.text, event.post.entities))}`,
+        title: `${nickname(event.post.owner)} mentioned you`,
+        post: event.post,
+        to: postPath(event.post),
       };
     case 'friendRequest':
-      return event.isMutual
-        ? { title: 'New friend', description: `${event.from.nickname} accepted your request` }
-        : { title: 'Friend request', description: `${event.from.nickname} wants to be friends` };
+      return {
+        title: event.isMutual ? 'New friend' : 'Friend request',
+        description: event.isMutual
+          ? `${event.from.nickname} accepted your request`
+          : `${event.from.nickname} wants to be friends`,
+        to: event.from.accessHash ? personPath(event.from) : '/activity',
+      };
     case 'unknown':
-      return { title: 'New activity', description: 'Open notifications' };
+      return { title: 'New activity', to: '/activity' };
   }
 }
 
