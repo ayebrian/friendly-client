@@ -57,6 +57,8 @@ export interface Post {
   deleted?: boolean;
   edited?: boolean;
   replyPreviews?: Person[];
+  /** Latest unread descendant, including replies outside the current page. */
+  newUnreadId?: number | null;
 }
 
 interface ActivityBase {
@@ -67,8 +69,9 @@ interface ActivityBase {
 
 /**
  * reply: `post` replied to one of the user's posts.
- * indirectReplies: `post`, a root post the user follows, got new replies;
- * `commonDenominator` is the closest post that leads to all of them.
+ * indirectReplies: `post`, a root post the user follows, got new replies from other people;
+ * `commonDenominator` is the closest post that leads to all of them, the reply itself when there
+ * is one, and the root again once the thread is read.
  * mention: `post` contains a mention of the signed-in user.
  * friendRequest: `from` sent a friend request, or accepted the user's request when `isMutual`.
  * unknown: an activity type this client does not understand yet.

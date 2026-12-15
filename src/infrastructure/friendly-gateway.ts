@@ -46,6 +46,7 @@ const plainPostSchema = z
     private: z.boolean().optional(),
     edited: z.boolean().default(false),
     replyPreviews: z.array(personSchema).default([]),
+    newUnreadId: id.nullish(),
   })
   .refine((post) => post.rich !== undefined || post.text !== undefined);
 const activitySchema = z.object({
@@ -123,6 +124,7 @@ function mapPost(value: unknown): Post {
       accessHash: z.string(),
       instant,
       private: z.boolean().optional(),
+      newUnreadId: id.nullish(),
     })
     .safeParse(value);
   if (deleted.success) {
