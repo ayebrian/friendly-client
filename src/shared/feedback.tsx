@@ -19,12 +19,12 @@ export function ErrorNotice({
   className?: string;
 }) {
   return (
-    <Alert variant="destructive" className={cn('my-4', className)}>
-      <AlertCircle />
-      <AlertDescription>
-        <p>{message}</p>
+    <Alert className={cn('my-4 px-4', onRetry ? 'py-2' : 'py-3', className)}>
+      <AlertDescription className="flex min-w-0 items-center gap-3 text-sm text-foreground">
+        <AlertCircle className="size-5 shrink-0 text-destructive" aria-hidden="true" />
+        <span className="min-w-0 flex-1 wrap-anywhere">{message}</span>
         {onRetry && (
-          <Button type="button" variant="outline" onClick={onRetry}>
+          <Button type="button" variant="link" className="min-w-11 px-0 text-sm" onClick={onRetry}>
             Retry
           </Button>
         )}

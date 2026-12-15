@@ -82,11 +82,13 @@ function useActivityController() {
     const items = query.data?.items;
     if (!items) return;
     if (seen.current !== null) {
-      const fresh = items.find((item) => !item.isRead && !seen.current!.has(item.id));
-      if (fresh && location.pathname !== '/activity') setAnnouncement(fresh);
+      const fresh = items.filter((item) => !item.isRead && !seen.current!.has(item.id));
+      if (fresh.some((item) => item.kind === 'reply' || item.kind === 'indirectReplies'))
+        void client.invalidateQueries({ queryKey: ['posts'] }, { cancelRefetch: false });
+      if (fresh.length && location.pathname !== '/activity') setAnnouncement(fresh[0]);
     }
     seen.current = new Set([...(seen.current ?? []), ...items.map((item) => item.id)]);
-  }, [query.data, location.pathname]);
+  }, [client, query.data, location.pathname]);
 
   useEffect(() => {
     if (location.pathname === '/activity') setAnnouncement(null);

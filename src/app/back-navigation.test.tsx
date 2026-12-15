@@ -30,6 +30,7 @@ function start(path: string) {
     if (api === '/activity/list') return json({ data: [], nextId: null });
     if (api.startsWith('/community/list'))
       return json({ data: [post(10, 'A post far down the feed.')], nextId: null });
+    if (api === '/community/10/hash-10/read') return new Response(null);
     if (api === '/community/2/10/hash-10')
       return json({
         post: post(10, 'A post far down the feed.'),

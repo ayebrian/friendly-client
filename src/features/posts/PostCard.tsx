@@ -1,3 +1,4 @@
+import { Timestamp } from '../../shared/timestamp';
 import { Link } from 'react-router';
 import { MoreHorizontal, Pencil, Reply, Trash2 } from 'lucide-react';
 import type { Post } from '../../domain/models';
@@ -17,13 +18,6 @@ import { PrivatePostIndicator } from '../../shared/private-post-indicator';
 import { useRuntime } from '../../shared/runtime';
 import { ReplyReference } from './ReplyReference';
 
-const date = new Intl.DateTimeFormat('en', {
-  day: 'numeric',
-  month: 'short',
-  hour: '2-digit',
-  minute: '2-digit',
-});
-
 export function PostCard({
   post,
   main = false,
@@ -36,6 +30,7 @@ export function PostCard({
   anchorId,
   replyTargetId,
   openThread = false,
+  highlight = false,
 }: {
   post: Post;
   main?: boolean;
@@ -48,15 +43,18 @@ export function PostCard({
   anchorId?: string;
   replyTargetId?: string;
   openThread?: boolean;
+  highlight?: boolean;
 }) {
   const { userId } = useRuntime();
   const participants = (post.replyPreviews ?? [])
     .filter((person, index, all) => all.findIndex((p) => p.id === person.id) === index)
     .slice(0, 3);
   const canOpen = openThread && !post.deleted;
+  const unread = post.newUnreadId != null;
   return (
     <article
       id={anchorId}
+      data-latest-unread={highlight || undefined}
       tabIndex={anchorId ? -1 : undefined}
       className={`post-card${main ? ' main-post' : ''}${post.deleted ? ' deleted-post' : ''}${
         canOpen ? ' openable' : ''
@@ -66,6 +64,8 @@ export function PostCard({
         <Link
           className="post-open"
           to={postPath(post)}
+          state={unread ? { unreadId: post.newUnreadId } : undefined}
+          aria-description={unread ? 'New replies' : undefined}
           aria-label={`Open ${post.owner.nickname}'s post in a thread`}
           onClick={(event) => {
             // Keep text selection from turning into navigation.
@@ -87,7 +87,7 @@ export function PostCard({
           )}
           <div className="post-meta">
             {post.isPrivate && <PrivatePostIndicator />}
-            <time dateTime={post.instant}>{date.format(new Date(post.instant))}</time>
+            <Timestamp instant={post.instant} />
             {post.edited && <span>edited</span>}
           </div>
           {!post.deleted && userId === post.owner.id && onEdit && onDelete && (
@@ -134,6 +134,14 @@ export function PostCard({
                   Reply
                 </Link>
               </Button>
+            )}
+            {unread && (
+              <span
+                className="unread-dot"
+                role="img"
+                aria-label="New replies"
+                title="New replies"
+              />
             )}
             {!!participants.length && (
               <span

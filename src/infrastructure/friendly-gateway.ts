@@ -446,6 +446,9 @@ export function createFriendlyGateway(options: FriendlyGatewayOptions): Friendly
     async readActivity(eventId, signal) {
       await request(`/activity/read/${eventId}`, { method: 'POST', signal });
     },
+    async readThread(postId, accessHash, signal) {
+      await request(`/community/${postId}/${part(accessHash)}/read`, { method: 'POST', signal });
+    },
     async thread(postId, accessHash, signal) {
       const raw = parse(
         z.object({

@@ -1,3 +1,4 @@
+import { Timestamp } from '../../shared/timestamp';
 import { PageHeader } from '../../shared/page-header';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
@@ -26,13 +27,6 @@ import type { ActivityEvent, Person, Post } from '../../domain/models';
 import { PostExcerpt } from '../../shared/markdown';
 import { singleNewReply } from './service';
 
-const dateFormatter = new Intl.DateTimeFormat('en', {
-  day: 'numeric',
-  month: 'short',
-  hour: '2-digit',
-  minute: '2-digit',
-});
-
 interface EventView {
   /** Whose avatar the row shows. */
   actor?: Person;
@@ -47,7 +41,7 @@ interface EventView {
   quote?: Post;
   text?: string;
   isPrivate?: boolean;
-  link?: { to: string; label: string };
+  link?: { to: string; label: string; unreadId?: number | null };
   /** Small sign on the avatar that tells the kind of event at a glance. */
   icon: LucideIcon;
   tone: 'reply' | 'mention' | 'friend' | 'other';
@@ -88,7 +82,11 @@ function eventView(item: ActivityEvent): EventView {
             target: item.post.owner,
             isPrivate,
             quote: item.post,
-            link: { to: postPath(item.commonDenominator), label: 'Open replies' },
+            link: {
+              to: postPath(item.commonDenominator),
+              label: 'Open replies',
+              unreadId: item.commonDenominator.newUnreadId,
+            },
             icon: MessagesSquare,
             tone: 'reply',
           };
@@ -218,15 +216,20 @@ export function ActivityPage() {
                   {view.text !== undefined && <p className="event-text">{view.text}</p>}
                   <div className="event-meta">
                     {view.isPrivate && <PrivatePostIndicator />}
-                    <time dateTime={item.instant}>
-                      {dateFormatter.format(new Date(item.instant))}
-                    </time>
+                    <Timestamp instant={item.instant} />
                     {isNew && <Badge variant="secondary">New</Badge>}
                   </div>
                   {view.link && (
                     <div className="event-actions">
                       <Button asChild variant="link" className="px-0">
-                        <Link to={view.link.to}>
+                        <Link
+                          to={view.link.to}
+                          state={
+                            view.link.unreadId != null
+                              ? { unreadId: view.link.unreadId }
+                              : undefined
+                          }
+                        >
                           {view.link.label}
                           <ArrowUpRight />
                         </Link>

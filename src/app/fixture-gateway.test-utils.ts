@@ -265,6 +265,20 @@ export function createFixtureGateway() {
     async readActivity(id) {
       events = events.map((item) => (item.id === id ? { ...item, isRead: true } : item));
     },
+    async readThread(id, hash, signal) {
+      signal?.throwIfAborted();
+      const current = post(id, hash);
+      const ids = new Set([
+        id,
+        ...branches(id)
+          .slice(0, 1)
+          .flatMap((b) => b.posts.map((p) => p.id)),
+      ]);
+      current.newUnreadId = null;
+      events = events.map((event) =>
+        'post' in event && ids.has(event.post.id) ? { ...event, isRead: true } : event,
+      );
+    },
     async thread(id, hash) {
       const p = post(id, hash);
       const upstream: Post[] = [];
