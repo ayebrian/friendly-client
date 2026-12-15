@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { useRuntime } from '../../shared/runtime';
 import {
   defaultQuickReactions,
-  graphemes,
+  emojiInput,
   isSingleEmoji,
   maxQuickReactions,
   useQuickReactions,
@@ -91,7 +91,12 @@ export function QuickReactions({
 const customEmoji = z.object({
   emoji: z
     .string()
-    .transform((value) => graphemes(value))
+    .transform((value, context) => {
+      const { emoji, unknown } = emojiInput(value);
+      if (!unknown) return emoji;
+      context.addIssue({ code: 'custom', message: `No emoji is called ${unknown}.` });
+      return z.NEVER;
+    })
     .refine((items) => items.length > 0, 'Enter an emoji.')
     .refine((items) => items.every(isSingleEmoji), 'Only emoji can be quick reactions.'),
 });
@@ -139,7 +144,10 @@ function ReactionSetEditor({
           <SmilePlus aria-hidden="true" />
         </Button>
       </DialogTrigger>
-      <DialogContent showCloseButton={false} className="recipient-sheet reaction-sheet">
+      <DialogContent
+        showCloseButton={false}
+        className="recipient-sheet reaction-sheet sm:max-w-120"
+      >
         <div className="recipient-header">
           <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
             Cancel

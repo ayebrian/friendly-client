@@ -1,5 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { z } from 'zod';
+import { nameToEmoji } from 'gemoji';
 
 /**
  * Friendly has no reactions API. A reply that is exactly one emoji works as a reaction:
@@ -35,6 +36,27 @@ export function graphemes(text: string) {
   return Array.from(segmenter.segment(text.trim()), ({ segment }) => segment).filter((segment) =>
     segment.trim(),
   );
+}
+
+const shortcode = /:([a-z0-9_+-]+):/gi;
+const bareName = /^[a-z0-9_+-]+$/i;
+
+/**
+ * Emoji typed into the set editor: the characters themselves or their names, `skull` or
+ * `:skull:` as posts render them (remark-gemoji). `unknown` is the first name with no emoji.
+ */
+export function emojiInput(text: string): { emoji: string[]; unknown?: string } {
+  let unknown: string | undefined;
+  const named = (name: string, written: string) => {
+    const emoji = nameToEmoji[name.toLowerCase()];
+    if (!emoji) unknown ??= written;
+    return emoji ?? written;
+  };
+  const words = text
+    .replace(shortcode, (match, name: string) => ` ${named(name, match)} `)
+    .split(/\s+/)
+    .map((word) => (bareName.test(word) ? named(word, word) : word));
+  return { emoji: graphemes(words.join(' ')), unknown };
 }
 
 export function isSingleEmoji(text: string) {

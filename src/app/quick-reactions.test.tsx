@@ -95,17 +95,26 @@ describe('quick reactions', () => {
     await user.click(sheet.getByRole('button', { name: '❤️', pressed: true }));
     await user.click(sheet.getByRole('button', { name: '😂', pressed: false }));
     const other = sheet.getByRole('textbox', { name: 'Other emoji' });
-    await user.type(other, 'ok');
+    await user.type(other, 'ok!');
     await user.click(sheet.getByRole('button', { name: 'Add' }));
     expect(await sheet.findByText('Only emoji can be quick reactions.')).toBeTruthy();
     await user.clear(other);
-    await user.type(other, '🦄 🇺🇦{Enter}');
+    await user.type(other, ':skul:{Enter}');
+    expect(await sheet.findByText('No emoji is called :skul:.')).toBeTruthy();
+    await user.clear(other);
+    await user.type(other, 'hello{Enter}');
+    expect(await sheet.findByText('No emoji is called hello.')).toBeTruthy();
+    await user.clear(other);
+    // Names work as in posts, with or without colons and spaces around them.
+    await user.type(other, '🦄 🇺🇦:SKULL: pizza{Enter}');
     expect(sheet.getByRole('button', { name: '🦄', pressed: true })).toBeTruthy();
     expect(sheet.getByRole('button', { name: '🇺🇦', pressed: true })).toBeTruthy();
+    expect(sheet.getByRole('button', { name: '💀', pressed: true })).toBeTruthy();
+    expect(sheet.getByRole('button', { name: '🍕', pressed: true })).toBeTruthy();
     // Enter in the sheet adds the emoji and must not send the reply behind it.
     expect(publish).not.toHaveBeenCalled();
     await user.click(sheet.getByRole('button', { name: 'Save' }));
-    const expected = [...defaultQuickReactions.slice(1), '😂', '🦄', '🇺🇦'];
+    const expected = [...defaultQuickReactions.slice(1), '😂', '🦄', '🇺🇦', '💀', '🍕'];
     await waitFor(() => expect(shownSet()).toEqual(expected));
     expect(JSON.parse(localStorage.getItem(setKey(1))!)).toEqual(expected);
 
