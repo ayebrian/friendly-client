@@ -17,6 +17,7 @@ import { ConfirmAction } from '../../shared/confirm-action';
 import { PrivatePostIndicator } from '../../shared/private-post-indicator';
 import { useRuntime } from '../../shared/runtime';
 import { ReplyReference } from './ReplyReference';
+import { ShareButton, SharedBy } from './Sharing';
 
 export function PostCard({
   post,
@@ -30,6 +31,7 @@ export function PostCard({
   anchorId,
   replyTargetId,
   openThread = false,
+  canShare = false,
   highlight = false,
 }: {
   post: Post;
@@ -43,6 +45,8 @@ export function PostCard({
   anchorId?: string;
   replyTargetId?: string;
   openThread?: boolean;
+  /** Friendly shares only root posts; the card itself excludes private and own ones. */
+  canShare?: boolean;
   highlight?: boolean;
 }) {
   const { userId } = useRuntime();
@@ -73,6 +77,7 @@ export function PostCard({
           }}
         />
       )}
+      {!!post.sharedBy?.length && <SharedBy people={post.sharedBy} />}
       {!post.deleted && (
         <div className="post-avatar">
           <PersonAvatarLink person={post.owner} />
@@ -135,6 +140,7 @@ export function PostCard({
                 </Link>
               </Button>
             )}
+            {canShare && !post.isPrivate && post.owner.id !== userId && <ShareButton post={post} />}
             {unread && (
               <span
                 className="unread-dot"

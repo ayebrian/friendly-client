@@ -26,7 +26,7 @@ export function ProfilePosts({ author }: { author: FileDescriptor }) {
       {query.isPending && <PostListSkeleton count={2} />}
       <div className="post-list">
         {posts.map((post) => (
-          <PostCard key={post.id} post={post} openThread />
+          <PostCard key={post.id} post={post} openThread canShare />
         ))}
       </div>
       {query.isSuccess && posts.length === 0 && <p className="muted">No posts to show yet.</p>}

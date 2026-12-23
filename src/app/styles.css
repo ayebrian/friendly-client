@@ -622,7 +622,7 @@ html body[data-scroll-locked] {
   min-width: 0;
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr);
-  gap: var(--space-sm);
+  gap: 0 var(--space-sm);
   padding: var(--space-sm) var(--page-gutter);
   margin: 0 calc(-1 * var(--page-gutter));
 }
@@ -858,14 +858,40 @@ html body[data-scroll-locked] {
   font-size: var(--text-xs);
   margin-top: var(--space-2xs);
   gap: var(--space-2xs) var(--space-sm);
-  justify-content: space-between;
 }
 .post-footer > :not(.reply-participants) {
   flex-shrink: 0;
 }
+/* Reply stays neutral next to Share: the link colour marks a post already shared. */
 .post-footer > a {
   padding-left: 0;
   height: 32px;
+  color: var(--foreground);
+}
+.post-footer > .share-post[aria-pressed='true'] {
+  color: var(--color-link);
+}
+.shared-by {
+  grid-column: 2;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2xs);
+  margin-bottom: var(--space-2xs);
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+}
+.shared-by > svg {
+  flex: none;
+  width: 14px;
+  height: 1.5em;
+}
+.shared-by > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.shared-by a {
+  color: inherit;
+  font-weight: 600;
 }
 .reply-participants {
   display: inline-flex;

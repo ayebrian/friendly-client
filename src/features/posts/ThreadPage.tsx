@@ -165,6 +165,7 @@ function Thread() {
           main={isMain}
           highlight={post.id === target}
           openThread={!isMain}
+          canShare={post.id === rootPostId}
           busy={operation.isPending || composerBusy}
           replyTo={replyTo?.id === rootPostId ? undefined : replyTo}
           onReply={() => openEditor({ mode: 'reply', post })}

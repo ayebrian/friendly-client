@@ -259,6 +259,11 @@ export function createFixtureGateway() {
       p.deleted = true;
       p.text = 'Post deleted';
     },
+    async sharePost(target, shared) {
+      const p = post(target.id, target.accessHash);
+      const others = (p.sharedBy ?? []).filter((person) => person.id !== self.id);
+      p.sharedBy = shared ? [self, ...others] : others;
+    },
     async activityPage() {
       return { items: clone(events), nextCursor: null };
     },

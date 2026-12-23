@@ -51,6 +51,8 @@ export interface FriendlyGateway {
   ): Promise<FileDescriptor>;
   editPost(id: number, text: string, signal?: AbortSignal, entities?: RichEntities): Promise<void>;
   deletePost(id: number, signal?: AbortSignal): Promise<void>;
+  /** Shares someone else's public root post with the user's friends, or takes the share back. */
+  sharePost(post: FileDescriptor, shared: boolean, signal?: AbortSignal): Promise<void>;
   activityPage(cursor: string | null, signal?: AbortSignal): Promise<ActivityPage>;
   readActivity(id: number, signal?: AbortSignal): Promise<void>;
   readThread(id: number, accessHash: string, signal?: AbortSignal): Promise<void>;
