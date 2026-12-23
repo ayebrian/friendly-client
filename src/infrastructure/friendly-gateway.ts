@@ -46,6 +46,7 @@ const plainPostSchema = z
     private: z.boolean().optional(),
     edited: z.boolean().default(false),
     replyPreviews: z.array(personSchema).default([]),
+    sharedBy: z.array(personSchema).default([]),
     newUnreadId: id.nullish(),
   })
   .refine((post) => post.rich !== undefined || post.text !== undefined);
@@ -401,6 +402,12 @@ export function createFriendlyGateway(options: FriendlyGatewayOptions): Friendly
     },
     async deletePost(postId, signal) {
       await request(`/community/${postId}/delete`, { method: 'POST', signal });
+    },
+    async sharePost(post, shared, signal) {
+      await request(
+        `/community/${post.id}/${part(post.accessHash)}/${shared ? 'share' : 'unshare'}`,
+        { method: 'POST', signal },
+      );
     },
     async replies(postId, accessHash, cursor, signal) {
       const raw = parse(

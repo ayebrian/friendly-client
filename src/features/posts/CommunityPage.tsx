@@ -80,7 +80,7 @@ export function CommunityPage() {
       ) : (
         <div className="post-list">
           {items.map((post) => (
-            <PostCard key={post.id} post={post} openThread />
+            <PostCard key={post.id} post={post} openThread canShare />
           ))}
         </div>
       )}
