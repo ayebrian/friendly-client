@@ -259,6 +259,22 @@ export function createFixtureGateway() {
       p.deleted = true;
       p.text = 'Post deleted';
     },
+    async sharePost(id, hash, signal) {
+      signal?.throwIfAborted();
+      const p = post(id, hash);
+      if (p.deleted) throw new Error('Post not found.');
+      if (p.parent || p.isPrivate || p.owner.id === self.id)
+        throw new Error('This post cannot be shared.');
+      const existing = p.sharedBy ?? [];
+      if (!existing.some((person) => person.id === self.id))
+        p.sharedBy = [clone(self), ...existing];
+    },
+    async unsharePost(id, hash, signal) {
+      signal?.throwIfAborted();
+      const p = post(id, hash);
+      if (p.deleted) throw new Error('Post not found.');
+      p.sharedBy = (p.sharedBy ?? []).filter((person) => person.id !== self.id);
+    },
     async activityPage() {
       return { items: clone(events), nextCursor: null };
     },

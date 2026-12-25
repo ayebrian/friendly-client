@@ -51,6 +51,8 @@ export interface FriendlyGateway {
   ): Promise<FileDescriptor>;
   editPost(id: number, text: string, signal?: AbortSignal, entities?: RichEntities): Promise<void>;
   deletePost(id: number, signal?: AbortSignal): Promise<void>;
+  sharePost(id: number, accessHash: string, signal?: AbortSignal): Promise<void>;
+  unsharePost(id: number, accessHash: string, signal?: AbortSignal): Promise<void>;
   activityPage(cursor: string | null, signal?: AbortSignal): Promise<ActivityPage>;
   readActivity(id: number, signal?: AbortSignal): Promise<void>;
   readThread(id: number, accessHash: string, signal?: AbortSignal): Promise<void>;

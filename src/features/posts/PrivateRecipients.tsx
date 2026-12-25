@@ -136,7 +136,11 @@ export function PrivateRecipients({
                         )
                       }
                     >
-                      <Avatar name={person.nickname} file={person.avatar} />
+                      <Avatar
+                        name={person.nickname}
+                        file={person.avatar}
+                        frozen={person.isFrozen}
+                      />
                       <span className="min-w-0 flex-1 truncate text-left">
                         {recipientName(person)}
                       </span>

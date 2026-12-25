@@ -7,6 +7,7 @@ import { errorMessage } from '../../shared/errors';
 import { PostCard } from './PostCard';
 import { PostComposer } from './PostComposer';
 import { PostListSkeleton } from './PostListSkeleton';
+import { usePostShare } from './use-post-share';
 import { useOperation } from '../../shared/use-operation';
 import { FirstFriendCard, useNoFriends } from '../../shared/first-friend';
 import { Loader2, UserRound } from 'lucide-react';
@@ -15,6 +16,7 @@ export function CommunityPage() {
   const { gateway } = useRuntime();
   const client = useQueryClient();
   const noFriends = useNoFriends();
+  const share = usePostShare();
   // The same cached profile as the Profile page; a missing photo falls back to the initial.
   const profile = useQuery({
     queryKey: ['profile'],
@@ -51,7 +53,11 @@ export function CommunityPage() {
       </PageHeader>
       <div className="feed-composer">
         {profile.data ? (
-          <Avatar name={profile.data.nickname} file={profile.data.avatar} />
+          <Avatar
+            name={profile.data.nickname}
+            file={profile.data.avatar}
+            frozen={profile.data.isFrozen}
+          />
         ) : (
           <div className="composer-avatar" aria-hidden="true">
             <UserRound />
@@ -80,7 +86,14 @@ export function CommunityPage() {
       ) : (
         <div className="post-list">
           {items.map((post) => (
-            <PostCard key={post.id} post={post} openThread />
+            <PostCard
+              key={post.id}
+              post={post}
+              openThread
+              canShare
+              shareBusy={share.isPending(post.id)}
+              onToggleShare={() => void share.toggleShare(post)}
+            />
           ))}
         </div>
       )}

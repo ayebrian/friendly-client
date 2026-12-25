@@ -8,7 +8,7 @@ import { useRuntime } from './runtime';
 
 export function PersonAvatarLink({ person }: { person: Person }) {
   const { userId } = useRuntime();
-  const avatar = <Avatar name={person.nickname} file={person.avatar} />;
+  const avatar = <Avatar name={person.nickname} file={person.avatar} frozen={person.isFrozen} />;
   return person.accessHash || person.id === userId ? (
     <Link
       className="person-avatar-link"
@@ -26,7 +26,7 @@ export function PersonLink({ person, avatar = false }: { person: Person; avatar?
   const { userId } = useRuntime();
   const content = (
     <>
-      {avatar && <Avatar name={person.nickname} file={person.avatar} />}
+      {avatar && <Avatar name={person.nickname} file={person.avatar} frozen={person.isFrozen} />}
       <span>{person.nickname || 'Member'}</span>
     </>
   );

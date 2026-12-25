@@ -6,9 +6,11 @@ import { useRuntime } from '../../shared/runtime';
 import { Button } from '../../shared/ui/button';
 import { PostCard } from './PostCard';
 import { PostListSkeleton } from './PostListSkeleton';
+import { usePostShare } from './use-post-share';
 
 export function ProfilePosts({ author }: { author: FileDescriptor }) {
   const { gateway } = useRuntime();
+  const share = usePostShare();
   const query = useInfiniteQuery({
     queryKey: ['posts', 'by-author', author.id, author.accessHash],
     initialPageParam: null as string | null,
@@ -26,7 +28,14 @@ export function ProfilePosts({ author }: { author: FileDescriptor }) {
       {query.isPending && <PostListSkeleton count={2} />}
       <div className="post-list">
         {posts.map((post) => (
-          <PostCard key={post.id} post={post} openThread />
+          <PostCard
+            key={post.id}
+            post={post}
+            openThread
+            canShare
+            shareBusy={share.isPending(post.id)}
+            onToggleShare={() => void share.toggleShare(post)}
+          />
         ))}
       </div>
       {query.isSuccess && posts.length === 0 && <p className="muted">No posts to show yet.</p>}

@@ -40,7 +40,12 @@ export function PersonPage({
       ) : (
         <>
           <div className="profile-person">
-            <Avatar name={query.data.user.nickname} file={query.data.user.avatar} size={64} />
+            <Avatar
+              name={query.data.user.nickname}
+              file={query.data.user.avatar}
+              size={64}
+              frozen={query.data.user.isFrozen}
+            />
             <div>
               <h2>{query.data.user.nickname}</h2>
               <SocialLink person={query.data.user} />

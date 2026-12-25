@@ -59,6 +59,8 @@ export function securityHeaders(): Plugin {
           // API calls go through the same-origin /api proxy; only Firebase push is external.
           "connect-src 'self' https://firebaseinstallations.googleapis.com https://fcmregistrations.googleapis.com",
           "worker-src 'self'",
+          // Loaded only after an explicit Play click on a YouTube embed.
+          'frame-src https://www.youtube-nocookie.com',
           "object-src 'none'",
           "base-uri 'none'",
           "form-action 'self'",

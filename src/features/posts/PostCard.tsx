@@ -1,6 +1,7 @@
+import { Fragment } from 'react';
 import { Timestamp } from '../../shared/timestamp';
 import { Link } from 'react-router';
-import { MoreHorizontal, Pencil, Reply, Trash2 } from 'lucide-react';
+import { MoreHorizontal, Pencil, Repeat2, Reply, Trash2 } from 'lucide-react';
 import type { Post } from '../../domain/models';
 import { Avatar } from '../../shared/feedback';
 import { Markdown } from '../../shared/markdown';
@@ -25,6 +26,9 @@ export function PostCard({
   hasReplyDraft,
   onEdit,
   onDelete,
+  canShare = false,
+  onToggleShare,
+  shareBusy = false,
   busy = false,
   replyTo,
   anchorId,
@@ -38,6 +42,9 @@ export function PostCard({
   hasReplyDraft?: boolean;
   onEdit?: () => void;
   onDelete?: () => Promise<unknown>;
+  canShare?: boolean;
+  onToggleShare?: () => void;
+  shareBusy?: boolean;
   busy?: boolean;
   replyTo?: Post;
   anchorId?: string;
@@ -49,6 +56,12 @@ export function PostCard({
   const participants = (post.replyPreviews ?? [])
     .filter((person, index, all) => all.findIndex((p) => p.id === person.id) === index)
     .slice(0, 3);
+  const sharers = (post.sharedBy ?? []).filter(
+    (person, index, all) => all.findIndex((p) => p.id === person.id) === index,
+  );
+  const isShared = !!post.sharedBy?.some((person) => person.id === userId);
+  const showShare =
+    canShare && !post.deleted && !post.isPrivate && post.owner.id !== userId && !!onToggleShare;
   const canOpen = openThread && !post.deleted;
   const unread = post.newUnreadId != null;
   return (
@@ -79,6 +92,18 @@ export function PostCard({
         </div>
       )}
       <div className="post-content">
+        {!post.deleted && !!sharers.length && (
+          <div className="post-shared-by">
+            <Repeat2 aria-hidden="true" />
+            <span>Shared by</span>
+            {sharers.map((person, index) => (
+              <Fragment key={person.id}>
+                {index > 0 && <span aria-hidden="true">·</span>}
+                <PersonLink person={person} avatar />
+              </Fragment>
+            ))}
+          </div>
+        )}
         <header className="post-header">
           {post.deleted ? (
             <span className="muted">Post deleted</span>
@@ -135,6 +160,18 @@ export function PostCard({
                 </Link>
               </Button>
             )}
+            {showShare && (
+              <Button
+                variant="ghost"
+                aria-pressed={isShared}
+                className={isShared ? 'share-active' : undefined}
+                onClick={onToggleShare}
+                disabled={busy || shareBusy}
+              >
+                <Repeat2 aria-hidden="true" />
+                {isShared ? 'Shared' : 'Share'}
+              </Button>
+            )}
             {unread && (
               <span
                 className="unread-dot"
@@ -151,7 +188,12 @@ export function PostCard({
                 aria-label={`${participants.map((p) => p.nickname).join(', ')} replied`}
               >
                 {participants.map((person) => (
-                  <Avatar key={person.id} name={person.nickname} file={person.avatar} />
+                  <Avatar
+                    key={person.id}
+                    name={person.nickname}
+                    file={person.avatar}
+                    frozen={person.isFrozen}
+                  />
                 ))}
               </span>
             )}

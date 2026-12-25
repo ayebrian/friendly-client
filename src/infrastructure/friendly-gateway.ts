@@ -24,6 +24,7 @@ const personSchema = z.object({
   friendship: z
     .enum(['friends', 'incomingRequest', 'outgoingRequest', 'outgoingDecline', 'none'])
     .default('none'),
+  isFrozen: z.boolean().default(false),
 });
 const richEntitySchema = z.union([
   z.object({ type: z.literal('mention'), user: personSchema }),
@@ -46,6 +47,7 @@ const plainPostSchema = z
     private: z.boolean().optional(),
     edited: z.boolean().default(false),
     replyPreviews: z.array(personSchema).default([]),
+    sharedBy: z.array(personSchema).default([]),
     newUnreadId: id.nullish(),
   })
   .refine((post) => post.rich !== undefined || post.text !== undefined);
@@ -401,6 +403,12 @@ export function createFriendlyGateway(options: FriendlyGatewayOptions): Friendly
     },
     async deletePost(postId, signal) {
       await request(`/community/${postId}/delete`, { method: 'POST', signal });
+    },
+    async sharePost(postId, accessHash, signal) {
+      await request(`/community/${postId}/${part(accessHash)}/share`, { method: 'POST', signal });
+    },
+    async unsharePost(postId, accessHash, signal) {
+      await request(`/community/${postId}/${part(accessHash)}/unshare`, { method: 'POST', signal });
     },
     async replies(postId, accessHash, cursor, signal) {
       const raw = parse(
