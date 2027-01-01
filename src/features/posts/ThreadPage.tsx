@@ -13,6 +13,7 @@ import { PostCard } from './PostCard';
 import { PostComposer, type PostComposerHandle } from './PostComposer';
 import { ReplyReference } from './ReplyReference';
 import { PostListSkeleton } from './PostListSkeleton';
+import { usePostShare } from './use-post-share';
 import { useThreadRead } from './use-thread-read';
 
 export function ThreadPage() {
@@ -23,6 +24,7 @@ export function ThreadPage() {
 function Thread() {
   const { gateway, userId } = useRuntime();
   const client = useQueryClient();
+  const share = usePostShare();
   const { id, hash } = useParams();
   const state = useLocation().state as {
     accessHash?: string;
@@ -165,11 +167,13 @@ function Thread() {
           main={isMain}
           highlight={post.id === target}
           openThread={!isMain}
-          canShare={post.id === rootPostId}
           busy={operation.isPending || composerBusy}
           replyTo={replyTo?.id === rootPostId ? undefined : replyTo}
           onReply={() => openEditor({ mode: 'reply', post })}
           hasReplyDraft={!activeEditor && drafts.has(post.id)}
+          canShare={post.id === rootPostId}
+          requestedShare={share.requestedShare(post.id)}
+          onToggleShare={() => void share.toggleShare(post)}
           onEdit={() => openEditor({ mode: 'edit', post })}
           onDelete={async () => {
             await operation.mutateAsync({ mode: 'delete', post });

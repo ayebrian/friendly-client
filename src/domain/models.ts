@@ -17,6 +17,7 @@ export interface Person {
   email?: string | null;
   socialLink?: string | null;
   friendship?: 'friends' | 'incomingRequest' | 'outgoingRequest' | 'outgoingDecline' | 'none';
+  isFrozen?: boolean;
 }
 
 export interface FileDescriptor {
@@ -57,7 +58,6 @@ export interface Post {
   deleted?: boolean;
   edited?: boolean;
   replyPreviews?: Person[];
-  /** Friends, and possibly the signed-in user, whose shares brought the post to this feed. */
   sharedBy?: Person[];
   /** Latest unread descendant, including replies outside the current page. */
   newUnreadId?: number | null;

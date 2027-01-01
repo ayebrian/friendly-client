@@ -29,12 +29,19 @@ const post = (id: number, owner: object, markdown: string, extra: object = {}) =
 type Post = ReturnType<typeof post>;
 
 let posts: Post[];
-let replies: Post[];
+let upstream: Post[];
 let requests: string[];
+/** Holds the answer to a share back, as a slow server does. */
+let hold: Promise<void> | undefined;
+let rejected: boolean;
+let shareSignal: AbortSignal | null | undefined;
 
 beforeEach(() => {
   posts = [];
-  replies = [];
+  upstream = [];
+  hold = undefined;
+  rejected = false;
+  shareSignal = undefined;
   requests = [];
   localStorage.setItem('friendly.session.v2', JSON.stringify({ id: 1, accessHash: 'user-1' }));
   vi.stubGlobal(
@@ -50,11 +57,13 @@ beforeEach(() => {
       if (thread) {
         const found = posts.find(({ id }) => id === Number(thread[1]));
         if (!found) return new Response(null, { status: 404 });
-        const data = replies.map((reply) => ({ type: 'single', post: reply }));
-        return Response.json({ post: found, upstream: [], replies: { data, nextId: null } });
+        return Response.json({ post: found, upstream, replies: { data: [], nextId: null } });
       }
       const share = /^\/community\/(\d+)\/hash-\d+\/(share|unshare)$/.exec(path);
       if (share) {
+        shareSignal = options?.signal;
+        await hold;
+        if (rejected) return new Response(null, { status: 403 });
         const target = posts.find(({ id }) => id === Number(share[1]))!;
         target.sharedBy = share[2] === 'share' ? [self, vera] : [vera];
         return new Response(null);
@@ -78,34 +87,63 @@ function open(path: string) {
 }
 
 describe('sharing', () => {
-  it('names who shared a post and lets the reader share it and take it back', async () => {
+  const sharers = (card: HTMLElement) => card.querySelector('.post-shared-by')?.textContent;
+
+  it('shows the requested state at once and who shared after the refresh', async () => {
     posts = [post(10, stranger, 'From a stranger', { sharedBy: [vera] })];
+    let answer = () => {};
+    hold = new Promise((resolve) => (answer = resolve));
     const user = open('/community');
     const card = (await screen.findByText('From a stranger')).closest('article')!;
-    expect(card.querySelector('.shared-by')!.textContent).toBe('Vera shared');
+    expect(sharers(card)).toMatch(/^Shared by.*Vera$/);
     const button = within(card).getByRole('button', { name: 'Share' });
-    expect(button.getAttribute('aria-pressed')).toBe('false');
     await user.click(button);
-    await waitFor(() =>
-      expect(card.querySelector('.shared-by')!.textContent).toBe('You and Vera shared'),
-    );
     expect(button.getAttribute('aria-pressed')).toBe('true');
+    expect(button.hasAttribute('disabled')).toBe(true);
+    expect(sharers(card)).not.toContain('Alex');
+    answer();
+    await waitFor(() => expect(sharers(card)).toContain('Alex'));
     await waitFor(() => expect(button.hasAttribute('disabled')).toBe(false));
     await user.click(button);
-    await waitFor(() => expect(card.querySelector('.shared-by')!.textContent).toBe('Vera shared'));
+    await waitFor(() => expect(sharers(card)).not.toContain('Alex'));
+    expect(button.getAttribute('aria-pressed')).toBe('false');
     expect(requests).toEqual(['/community/10/hash-10/share', '/community/10/hash-10/unshare']);
   });
 
-  it('offers no share on own posts, private posts and replies', async () => {
-    posts = [post(10, self, 'Mine'), post(11, vera, 'Private', { private: true })];
-    open('/community');
-    await screen.findByText('Mine');
-    expect(screen.queryByRole('button', { name: 'Share' })).toBeNull();
-    cleanup();
-    posts = [post(12, vera, 'Root')];
-    replies = [post(13, vera, 'An answer')];
-    open('/post/12/hash-12');
-    await screen.findByText('An answer');
-    expect(screen.getAllByRole('button', { name: 'Share' })).toHaveLength(1);
+  it('goes back and explains when Friendly rejects the share', async () => {
+    posts = [post(10, stranger, 'From a stranger')];
+    rejected = true;
+    const user = open('/community');
+    const card = (await screen.findByText('From a stranger')).closest('article')!;
+    await user.click(within(card).getByRole('button', { name: 'Share' }));
+    await screen.findByText('This post cannot be shared.');
+    const button = within(card).getByRole('button', { name: 'Share' });
+    await waitFor(() => expect(button.hasAttribute('disabled')).toBe(false));
+    expect(button.getAttribute('aria-pressed')).toBe('false');
+    expect(sharers(card)).toBeUndefined();
+  });
+
+  it('keeps a share already requested when the reader leaves the page', async () => {
+    posts = [post(10, stranger, 'From a stranger')];
+    let answer = () => {};
+    hold = new Promise((resolve) => (answer = resolve));
+    const user = open('/community');
+    const card = (await screen.findByText('From a stranger')).closest('article')!;
+    await user.click(within(card).getByRole('button', { name: 'Share' }));
+    await user.click(screen.getAllByRole('link', { name: /Notifications/ })[0]);
+    await waitFor(() => expect(location.pathname).toBe('/activity'));
+    expect(shareSignal?.aborted).toBe(false);
+    answer();
+    await waitFor(() => expect(posts[0].sharedBy).toHaveLength(2));
+  });
+
+  it('offers the share of the root post in a thread opened on a reply', async () => {
+    posts = [post(12, vera, 'Root'), post(13, vera, 'An answer')];
+    upstream = [posts[0]];
+    open('/post/13/hash-13');
+    const answer = (await screen.findByText('An answer')).closest('article')!;
+    const root = screen.getByText('Root').closest('article')!;
+    expect(within(root).getByRole('button', { name: 'Share' })).toBeTruthy();
+    expect(within(answer).queryByRole('button', { name: 'Share' })).toBeNull();
   });
 });

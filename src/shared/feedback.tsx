@@ -1,4 +1,4 @@
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, Snowflake } from 'lucide-react';
 import { cn } from './lib/utils';
 import { useState, type ReactNode } from 'react';
 import { Alert, AlertDescription } from './ui/alert';
@@ -8,6 +8,7 @@ import { useRuntime } from './runtime';
 import { AVATAR_WIDTH, resizedImageUrl } from './image-variant';
 import { Button } from './ui/button';
 import { Skeleton } from './ui/skeleton';
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 
 export function ErrorNotice({
   message,
@@ -74,13 +75,30 @@ export function Avatar({
   name,
   file,
   size = 40,
+  frozen = false,
 }: {
   name: string;
   file?: FileDescriptor | null;
   /** Rendered size in CSS pixels, to pick the resized copy. */
   size?: keyof typeof AVATAR_WIDTH;
+  /** Shows a snowflake when the backend marks the profile inactive for over 30 days. */
+  frozen?: boolean;
 }) {
   const { gateway } = useRuntime();
+  if (frozen) {
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span className="avatar-frozen-trigger" title="Inactive for over 30 days">
+            <AvatarPrimitive className="avatar avatar-frozen" aria-hidden="true">
+              <Snowflake className="avatar-frozen-icon" aria-hidden="true" />
+            </AvatarPrimitive>
+          </span>
+        </TooltipTrigger>
+        <TooltipContent>Inactive for over 30 days</TooltipContent>
+      </Tooltip>
+    );
+  }
   const original = file && gateway.fileUrl(file);
   return (
     <AvatarPrimitive className="avatar" aria-hidden="true">

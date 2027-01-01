@@ -24,6 +24,7 @@ const personSchema = z.object({
   friendship: z
     .enum(['friends', 'incomingRequest', 'outgoingRequest', 'outgoingDecline', 'none'])
     .default('none'),
+  isFrozen: z.boolean().default(false),
 });
 const richEntitySchema = z.union([
   z.object({ type: z.literal('mention'), user: personSchema }),
@@ -403,11 +404,11 @@ export function createFriendlyGateway(options: FriendlyGatewayOptions): Friendly
     async deletePost(postId, signal) {
       await request(`/community/${postId}/delete`, { method: 'POST', signal });
     },
-    async sharePost(post, shared, signal) {
-      await request(
-        `/community/${post.id}/${part(post.accessHash)}/${shared ? 'share' : 'unshare'}`,
-        { method: 'POST', signal },
-      );
+    async sharePost(postId, accessHash, signal) {
+      await request(`/community/${postId}/${part(accessHash)}/share`, { method: 'POST', signal });
+    },
+    async unsharePost(postId, accessHash, signal) {
+      await request(`/community/${postId}/${part(accessHash)}/unshare`, { method: 'POST', signal });
     },
     async replies(postId, accessHash, cursor, signal) {
       const raw = parse(

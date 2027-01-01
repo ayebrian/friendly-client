@@ -232,4 +232,47 @@ describe('HTTP and protocol boundary', () => {
     expect((fetcher.mock.calls[0][1]?.headers as Headers).get('X-Locale')).toBe('ru');
     expect(JSON.parse(String(fetcher.mock.calls[1][1]?.body)).code).toBe(123456);
   });
+  it('parses sharedBy and isFrozen on posts and profiles', async () => {
+    const sharer = {
+      id: 7,
+      accessHash: 'sharer-hash',
+      nickname: 'Nina',
+      description: '',
+      interests: [],
+      isFrozen: true,
+    };
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+      json({
+        data: [
+          {
+            id: 10,
+            accessHash: 'post-hash',
+            text: 'Hello',
+            owner: { id: 2, accessHash: 'o', nickname: 'Owner', description: '', interests: [] },
+            instant: '2026-12-20T10:00:00Z',
+            sharedBy: [sharer],
+          },
+        ],
+        nextId: null,
+      }),
+    );
+    const page = await createFriendlyGateway({ baseUrl: '/api', userId, fetcher }).posts(null);
+    expect(page.items[0].sharedBy).toMatchObject([{ id: 7, nickname: 'Nina', isFrozen: true }]);
+    expect(page.items[0].owner.isFrozen).toBe(false);
+  });
+  it('sends share and unshare requests to the canonical community endpoints', async () => {
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(null, { status: 200 }))
+      .mockResolvedValueOnce(new Response(null, { status: 200 }))
+      .mockResolvedValueOnce(new Response(null, { status: 403 }));
+    const api = createFriendlyGateway({ baseUrl: '/api', userId, fetcher });
+    await api.sharePost(15, 'a/b');
+    await api.unsharePost(15, 'a/b');
+    expect(fetcher.mock.calls[0][0]).toBe('/api/community/15/a%2Fb/share');
+    expect(fetcher.mock.calls[0][1]?.method).toBe('POST');
+    expect(fetcher.mock.calls[1][0]).toBe('/api/community/15/a%2Fb/unshare');
+    expect(fetcher.mock.calls[1][1]?.method).toBe('POST');
+    await expect(api.sharePost(15, 'a/b')).rejects.toMatchObject({ status: 403 });
+  });
 });

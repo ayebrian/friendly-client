@@ -196,7 +196,11 @@ export function ActivityPage() {
             return (
               <li key={item.id} className={`activity-row ${isNew ? 'unread' : ''}`}>
                 <span className="event-avatar">
-                  <Avatar name={view.actor?.nickname || 'Friendly'} file={view.actor?.avatar} />
+                  <Avatar
+                    name={view.actor?.nickname || 'Friendly'}
+                    file={view.actor?.avatar}
+                    frozen={view.actor?.isFrozen}
+                  />
                   <span className="event-kind" data-tone={view.tone} aria-hidden="true">
                     <view.icon />
                   </span>

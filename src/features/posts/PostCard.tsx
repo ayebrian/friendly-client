@@ -1,6 +1,7 @@
+import { Fragment } from 'react';
 import { Timestamp } from '../../shared/timestamp';
 import { Link } from 'react-router';
-import { MoreHorizontal, Pencil, Reply, Trash2 } from 'lucide-react';
+import { MoreHorizontal, Pencil, Repeat2, Reply, Trash2 } from 'lucide-react';
 import type { Post } from '../../domain/models';
 import { Avatar } from '../../shared/feedback';
 import { Markdown } from '../../shared/markdown';
@@ -17,7 +18,6 @@ import { ConfirmAction } from '../../shared/confirm-action';
 import { PrivatePostIndicator } from '../../shared/private-post-indicator';
 import { useRuntime } from '../../shared/runtime';
 import { ReplyReference } from './ReplyReference';
-import { ShareButton, SharedBy } from './Sharing';
 
 export function PostCard({
   post,
@@ -26,12 +26,14 @@ export function PostCard({
   hasReplyDraft,
   onEdit,
   onDelete,
+  canShare = false,
+  onToggleShare,
+  requestedShare,
   busy = false,
   replyTo,
   anchorId,
   replyTargetId,
   openThread = false,
-  canShare = false,
   highlight = false,
 }: {
   post: Post;
@@ -40,19 +42,28 @@ export function PostCard({
   hasReplyDraft?: boolean;
   onEdit?: () => void;
   onDelete?: () => Promise<unknown>;
+  /** Friendly shares only root posts; the card itself excludes private and own ones. */
+  canShare?: boolean;
+  onToggleShare?: () => void;
+  /** The state a running share request asked for. */
+  requestedShare?: boolean;
   busy?: boolean;
   replyTo?: Post;
   anchorId?: string;
   replyTargetId?: string;
   openThread?: boolean;
-  /** Friendly shares only root posts; the card itself excludes private and own ones. */
-  canShare?: boolean;
   highlight?: boolean;
 }) {
   const { userId } = useRuntime();
   const participants = (post.replyPreviews ?? [])
     .filter((person, index, all) => all.findIndex((p) => p.id === person.id) === index)
     .slice(0, 3);
+  const sharers = (post.sharedBy ?? []).filter(
+    (person, index, all) => all.findIndex((p) => p.id === person.id) === index,
+  );
+  const isShared = requestedShare ?? sharers.some((person) => person.id === userId);
+  const showShare =
+    canShare && !post.deleted && !post.isPrivate && post.owner.id !== userId && !!onToggleShare;
   const canOpen = openThread && !post.deleted;
   const unread = post.newUnreadId != null;
   return (
@@ -77,13 +88,24 @@ export function PostCard({
           }}
         />
       )}
-      {!!post.sharedBy?.length && <SharedBy people={post.sharedBy} />}
       {!post.deleted && (
         <div className="post-avatar">
           <PersonAvatarLink person={post.owner} />
         </div>
       )}
       <div className="post-content">
+        {!post.deleted && !!sharers.length && (
+          <div className="post-shared-by">
+            <Repeat2 aria-hidden="true" />
+            <span>Shared by</span>
+            {sharers.map((person, index) => (
+              <Fragment key={person.id}>
+                {index > 0 && <span aria-hidden="true">·</span>}
+                <PersonLink person={person} avatar />
+              </Fragment>
+            ))}
+          </div>
+        )}
         <header className="post-header">
           {post.deleted ? (
             <span className="muted">Post deleted</span>
@@ -140,7 +162,18 @@ export function PostCard({
                 </Link>
               </Button>
             )}
-            {canShare && !post.isPrivate && post.owner.id !== userId && <ShareButton post={post} />}
+            {showShare && (
+              <Button
+                variant="ghost"
+                aria-pressed={isShared}
+                className={isShared ? 'share-active' : undefined}
+                onClick={onToggleShare}
+                disabled={busy || requestedShare !== undefined}
+              >
+                <Repeat2 aria-hidden="true" />
+                {isShared ? 'Shared' : 'Share'}
+              </Button>
+            )}
             {unread && (
               <span
                 className="unread-dot"
@@ -157,7 +190,12 @@ export function PostCard({
                 aria-label={`${participants.map((p) => p.nickname).join(', ')} replied`}
               >
                 {participants.map((person) => (
-                  <Avatar key={person.id} name={person.nickname} file={person.avatar} />
+                  <Avatar
+                    key={person.id}
+                    name={person.nickname}
+                    file={person.avatar}
+                    frozen={person.isFrozen}
+                  />
                 ))}
               </span>
             )}

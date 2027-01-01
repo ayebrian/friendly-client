@@ -10,6 +10,8 @@ import { Link } from 'react-router';
 import { ArrowUpRight } from 'lucide-react';
 import type { Post, RichEntities } from '../domain/models';
 import { rehypeRichEntities } from './rich-text';
+import { rehypeYouTube } from './youtube';
+import { YouTubeEmbed } from './youtube-embed';
 
 const sanitizeSchema = {
   ...defaultSchema,
@@ -112,6 +114,17 @@ const markdownComponents: Components = {
   img: ({ src, alt }) => <MediaContent key={src} src={src} alt={alt} kind="image" />,
   audio: ({ src }) => <MediaContent key={src} src={src} kind="audio" />,
   video: ({ src }) => <MediaContent key={src} src={src} kind="video" />,
+  details: ({ node: _node, children, ...props }) => (
+    <details {...props} onClick={(event) => event.stopPropagation()}>
+      {children}
+    </details>
+  ),
+  div: ({ node: _node, ...props }) => {
+    const youtubeId = (props as Record<string, unknown>)['data-youtube-id'];
+    if (typeof youtubeId === 'string' && youtubeId)
+      return <YouTubeEmbed key={youtubeId} videoId={youtubeId} />;
+    return <div {...props} />;
+  },
 };
 
 export function Markdown({
@@ -141,6 +154,7 @@ export function Markdown({
           rehypeRaw,
           [rehypeRichEntities, { entities }],
           [rehypeSanitize, sanitizeSchema],
+          rehypeYouTube,
         ]}
         components={markdownComponents}
       >
