@@ -91,7 +91,7 @@ export function CommunityPage() {
               post={post}
               openThread
               canShare
-              shareBusy={share.isPending(post.id)}
+              requestedShare={share.requestedShare(post.id)}
               onToggleShare={() => void share.toggleShare(post)}
             />
           ))}

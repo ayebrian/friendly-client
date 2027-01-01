@@ -34,20 +34,17 @@ it('shares and unshares another member root post in the feed and hides share on 
   expect(shareButton.getAttribute('aria-pressed')).toBe('false');
   fireEvent.click(shareButton);
 
-  await waitFor(() =>
-    expect(shareSpy).toHaveBeenCalledWith(11, 'fixture-post-11', expect.anything()),
-  );
+  await waitFor(() => expect(shareSpy).toHaveBeenCalledWith(11, 'fixture-post-11'));
   const sharedButton = await within(alexeyPost).findByRole('button', { name: 'Shared' });
   expect(sharedButton.getAttribute('aria-pressed')).toBe('true');
-  expect(within(alexeyPost).getByText('Shared by')).toBeTruthy();
+  expect(await within(alexeyPost).findByText('Shared by')).toBeTruthy();
   expect(within(alexeyPost).getByRole('link', { name: 'Alex' })).toBeTruthy();
+  await waitFor(() => expect(sharedButton.hasAttribute('disabled')).toBe(false));
 
   fireEvent.click(sharedButton);
-  await waitFor(() =>
-    expect(unshareSpy).toHaveBeenCalledWith(11, 'fixture-post-11', expect.anything()),
-  );
+  await waitFor(() => expect(unshareSpy).toHaveBeenCalledWith(11, 'fixture-post-11'));
   await within(alexeyPost).findByRole('button', { name: 'Share' });
-  expect(within(alexeyPost).queryByText('Shared by')).toBeNull();
+  await waitFor(() => expect(within(alexeyPost).queryByText('Shared by')).toBeNull());
 });
 
 it('shows share on a root thread post by another member and hides it on replies and non-root threads', async () => {

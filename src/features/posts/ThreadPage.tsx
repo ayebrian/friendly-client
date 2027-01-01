@@ -171,8 +171,8 @@ function Thread() {
           replyTo={replyTo?.id === rootPostId ? undefined : replyTo}
           onReply={() => openEditor({ mode: 'reply', post })}
           hasReplyDraft={!activeEditor && drafts.has(post.id)}
-          canShare={isMain && (main?.upstream.length ?? 0) === 0}
-          shareBusy={share.isPending(post.id)}
+          canShare={post.id === rootPostId}
+          requestedShare={share.requestedShare(post.id)}
           onToggleShare={() => void share.toggleShare(post)}
           onEdit={() => openEditor({ mode: 'edit', post })}
           onDelete={async () => {

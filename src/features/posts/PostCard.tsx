@@ -28,7 +28,7 @@ export function PostCard({
   onDelete,
   canShare = false,
   onToggleShare,
-  shareBusy = false,
+  requestedShare,
   busy = false,
   replyTo,
   anchorId,
@@ -42,9 +42,11 @@ export function PostCard({
   hasReplyDraft?: boolean;
   onEdit?: () => void;
   onDelete?: () => Promise<unknown>;
+  /** Friendly shares only root posts; the card itself excludes private and own ones. */
   canShare?: boolean;
   onToggleShare?: () => void;
-  shareBusy?: boolean;
+  /** The state a running share request asked for. */
+  requestedShare?: boolean;
   busy?: boolean;
   replyTo?: Post;
   anchorId?: string;
@@ -59,7 +61,7 @@ export function PostCard({
   const sharers = (post.sharedBy ?? []).filter(
     (person, index, all) => all.findIndex((p) => p.id === person.id) === index,
   );
-  const isShared = !!post.sharedBy?.some((person) => person.id === userId);
+  const isShared = requestedShare ?? sharers.some((person) => person.id === userId);
   const showShare =
     canShare && !post.deleted && !post.isPrivate && post.owner.id !== userId && !!onToggleShare;
   const canOpen = openThread && !post.deleted;
@@ -166,7 +168,7 @@ export function PostCard({
                 aria-pressed={isShared}
                 className={isShared ? 'share-active' : undefined}
                 onClick={onToggleShare}
-                disabled={busy || shareBusy}
+                disabled={busy || requestedShare !== undefined}
               >
                 <Repeat2 aria-hidden="true" />
                 {isShared ? 'Shared' : 'Share'}

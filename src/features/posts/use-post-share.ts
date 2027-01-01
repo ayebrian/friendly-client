@@ -1,10 +1,9 @@
 import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import type { Post } from '../../domain/models';
 import { errorMessage } from '../../shared/errors';
 import { useRuntime } from '../../shared/runtime';
-import { useOperation } from '../../shared/use-operation';
 
 function isAbortError(error: unknown) {
   return (
@@ -17,23 +16,22 @@ function isAbortError(error: unknown) {
 export function usePostShare() {
   const { gateway, userId } = useRuntime();
   const client = useQueryClient();
-  const [pendingIds, setPendingIds] = useState<ReadonlySet<number>>(() => new Set());
-  const operation = useOperation(
-    async ({ post, shared }: { post: Post; shared: boolean }, signal) => {
-      if (shared) await gateway.unsharePost(post.id, post.accessHash, signal);
-      else await gateway.sharePost(post.id, post.accessHash, signal);
-    },
-  );
+  /** The state asked for, by post, until refreshed posts confirm it. */
+  const [requested, setRequested] = useState<ReadonlyMap<number, boolean>>(() => new Map());
+  // Not useOperation: leaving the page must not cancel a share already requested.
+  // Signing out still does, through the gateway's session signal.
+  const operation = useMutation({
+    mutationFn: ({ post, share }: { post: Post; share: boolean }) =>
+      share
+        ? gateway.sharePost(post.id, post.accessHash)
+        : gateway.unsharePost(post.id, post.accessHash),
+  });
   async function toggleShare(post: Post) {
-    if (pendingIds.has(post.id)) return;
-    const shared = !!post.sharedBy?.some((person) => person.id === userId);
-    setPendingIds((current) => {
-      const next = new Set(current);
-      next.add(post.id);
-      return next;
-    });
+    if (requested.has(post.id)) return;
+    const share = !post.sharedBy?.some((person) => person.id === userId);
+    setRequested((current) => new Map(current).set(post.id, share));
     try {
-      await operation.mutateAsync({ post, shared });
+      await operation.mutateAsync({ post, share });
       await Promise.all([
         client.invalidateQueries({ queryKey: ['posts'] }),
         client.invalidateQueries({ queryKey: ['thread'] }),
@@ -42,9 +40,8 @@ export function usePostShare() {
       if (isAbortError(error)) return;
       toast.error(errorMessage(error));
     } finally {
-      setPendingIds((current) => {
-        if (!current.has(post.id)) return current;
-        const next = new Set(current);
+      setRequested((current) => {
+        const next = new Map(current);
         next.delete(post.id);
         return next;
       });
@@ -52,6 +49,6 @@ export function usePostShare() {
   }
   return {
     toggleShare,
-    isPending: (postId: number) => pendingIds.has(postId),
+    requestedShare: (postId: number) => requested.get(postId),
   };
 }

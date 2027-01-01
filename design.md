@@ -15,8 +15,8 @@ sky and Lucide, with the user’s Inter font override, applied to the existing V
   readable content and a compact action row. The composer follows the same alignment.
 - A post opens its thread from a click on the post itself: a stretched link covers the
   card, inner controls (author, Reply, media, options) stay on top, and a text selection
-  never navigates. Deleted posts are not clickable. The post footer keeps Reply and, when
-  the thread has replies, a stack of up to three participant avatars instead of a
+  never navigates. Deleted posts are not clickable. The post footer keeps Reply, Share on
+  other people’s public root posts and, when the thread has replies, a stack of up to three participant avatars instead of a
   separate “Open thread” link. Hover (fine pointers) and active (touch) feedback use the
   shared `--muted` surface with the standard 150ms transition.
 - Reply from the feed opens the thread with the reply editor already focused; Reply in a
@@ -24,6 +24,8 @@ sky and Lucide, with the user’s Inter font override, applied to the existing V
   the reader leave the thread or switch replies without a prompt. Only an editor that
   could not save asks for confirmation, both for the stretched post link and for the
   composer’s own navigation guard.
+- A post that friends shared names them on a muted line above its author, because the author
+  may be a stranger. Private, own and reply posts have no Share: Friendly rejects those.
 - The context column observes the existing friends cache. It introduces no extra
   background requests. Discovery and invitation links remain useful before loading friends.
 - At 1100px and below, the context column disappears. From 601–900px the left

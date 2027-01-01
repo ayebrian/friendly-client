@@ -1001,9 +1001,11 @@ html body[data-scroll-locked] {
 .post-footer > :not(.reply-participants) {
   flex-shrink: 0;
 }
+/* Reply stays neutral next to Share: the link colour marks a post already shared. */
 .post-footer > a {
   padding-left: 0;
   height: 32px;
+  color: var(--foreground);
 }
 .reply-participants {
   display: inline-flex;
