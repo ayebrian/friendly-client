@@ -548,6 +548,16 @@ html,
 body {
   overflow-x: clip;
 }
+/* Safari still moves the whole page sideways when something sticks out of it: clipping on the
+   root and body does not hold there. Clip the app itself and let a finger pan the page only
+   vertically. Code, tables and reactions keep their own horizontal scrolling. */
+html {
+  touch-action: pan-y pinch-zoom;
+}
+#root {
+  position: relative;
+  overflow-x: clip;
+}
 html {
   /* Keep the reading columns still while loading states change the page height. */
   scrollbar-gutter: stable;

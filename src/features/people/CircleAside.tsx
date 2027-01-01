@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowUpRight } from 'lucide-react';
 import { Link } from 'react-router';
 import { PersonLink } from '../../shared/people';
 import { useRuntime } from '../../shared/runtime';
@@ -42,9 +41,6 @@ export function CircleAside() {
       </section>
       <div className="context-footer">
         <Link to="/settings">Settings</Link>
-        <a href="https://getfriend.ly" target="_blank" rel="noreferrer">
-          Friendly <ArrowUpRight className="link-out-icon" aria-hidden="true" />
-        </a>
       </div>
     </aside>
   );
